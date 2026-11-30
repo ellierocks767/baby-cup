@@ -16,21 +16,31 @@ function envValue(name: string) {
 }
 
 function remoteStorage() {
-  let url = envValue("UPSTASH_REDIS_REST_URL");
-  let token = envValue("UPSTASH_REDIS_REST_TOKEN");
-  if (url.startsWith("redis://") || url.startsWith("rediss://")) {
-    const parsed = new URL(url);
+  let url = envValue("UPSTASH_REDIS_REST_URL") || envValue("KV_REST_API_URL");
+  let token = envValue("UPSTASH_REDIS_REST_TOKEN") || envValue("KV_REST_API_TOKEN");
+  const redisUrl = url.startsWith("redis://") || url.startsWith("rediss://") ? url : envValue("REDIS_URL") || envValue("KV_URL");
+  if (redisUrl.startsWith("redis://") || redisUrl.startsWith("rediss://")) {
+    const parsed = new URL(redisUrl);
     token = token || decodeURIComponent(parsed.password);
     url = `https://${parsed.hostname}`;
   }
   url = url.replace(/\/$/, "");
-  if (url && token) return { url, token };
+  if (url.startsWith("https://") && token) return { url, token };
   return null;
 }
 
 function storageRequired() {
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    throw new Error("Baby Cup shared storage is not configured");
+  if (!remoteStorage()) throw new Error("Baby Cup shared storage is not configured");
+}
+
+export async function storageStatus() {
+  const config = remoteStorage();
+  if (!config) return process.env.VERCEL === "1" ? "unconfigured" : "local";
+  try {
+    const pong = await redis<string>(config, ["PING"]);
+    return pong === "PONG" ? "redis" : "unreachable";
+  } catch {
+    return "unreachable";
   }
 }
 
