@@ -14,6 +14,9 @@ test("Vercel without Redis shows an empty season and refuses to save", async () 
   try {
     assert.deepEqual(await readSeason(), { players: [], events: {} });
     await assert.rejects(() => updateSeason(() => 1), /shared storage is not configured/);
+    process.env.UPSTASH_REDIS_REST_URL = "https://127.0.0.1:9";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "not-a-token";
+    assert.deepEqual(await readSeason(), { players: [], events: {} });
   } finally {
     if (previous.vercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = previous.vercel;

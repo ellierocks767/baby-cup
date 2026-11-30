@@ -11,9 +11,19 @@ redis.call("SET", KEYS[1], ARGV[2])
 return 1
 `;
 
+function envValue(name: string) {
+  return process.env[name]?.trim().replace(/^['"]|['"]$/g, "") ?? "";
+}
+
 function remoteStorage() {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  let url = envValue("UPSTASH_REDIS_REST_URL");
+  let token = envValue("UPSTASH_REDIS_REST_TOKEN");
+  if (url.startsWith("redis://") || url.startsWith("rediss://")) {
+    const parsed = new URL(url);
+    token = token || decodeURIComponent(parsed.password);
+    url = `https://${parsed.hostname}`;
+  }
+  url = url.replace(/\/$/, "");
   if (url && token) return { url, token };
   return null;
 }
@@ -77,9 +87,13 @@ function readLocal() {
 
 export async function readSeason(): Promise<Database> {
   const config = remoteStorage();
-  if (config) return decodeStored(await redis<unknown>(config, ["GET", key]));
-  if (process.env.VERCEL === "1") return blank();
-  return readLocal();
+  if (!config) return process.env.VERCEL === "1" ? blank() : readLocal();
+  try {
+    return decodeStored(await redis<unknown>(config, ["GET", key]));
+  } catch (error) {
+    console.error(error);
+    return blank();
+  }
 }
 
 export async function updateSeason<T>(update: (data: Database) => T): Promise<T> {
