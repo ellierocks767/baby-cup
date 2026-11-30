@@ -1,0 +1,421 @@
+import fs from "fs";
+import path from "path";
+import { archivedBabyCups } from "./startgg-history";
+import { placementPoints, seasonEvents } from "./season";
+import { readSharedValue, writeSharedValue } from "./season-storage";
+import { completedEventResults, readSeason } from "./store";
+
+const games = [
+  { id: "yd4oog1e", name: "LEGO Star Wars: The Video Game" },
+];
+const cacheFile = path.join(process.cwd(), "data", "src-performance-v6-cache.json");
+const maxAge = 12 * 60 * 60 * 1000;
+
+export const participationPoints = { solo: 25, coop: 12 };
+export const activityPoints = { year: 25, quarter: 8, runDayBonus: 12, halfLifeYears: 3 };
+
+type SrcUser = { id: string; weblink?: string; names: { international: string } };
+type CategoryResult = { category: string; board: string; field: number; time: number; record: number; runLink: string; score: number };
+type ScoredRun = CategoryResult & { weight: number; points: number };
+type ActivityYear = { year: number; days: number; quarters: number; points: number };
+type CareerRow = { runs: ScoredRun[]; categories: { category: string; points: number; board: string }[]; years: ActivityYear[]; id: string; name: string; weblink: string | null; performance: number; participation: number; activity: number; total: number };
+type Cache = { fetchedAt: number; rows: CareerRow[] };
+
+function performancePoints(category: string, field: number, record: number, time: number) {
+  const categoryMax = category === "Any%" ? 1000 : 700;
+  return categoryMax * Math.sqrt(Math.min(field, 10) / 10) * (record / time) ** 6;
+}
+
+async function src<T>(path: string, revalidate?: number): Promise<T> {
+  const response = await fetch(`https://www.speedrun.com/api/v1${path}`, {
+    headers: { Accept: "application/json", "User-Agent": "baby-cup" },
+    signal: AbortSignal.timeout(20000),
+    next: revalidate ? { revalidate } : undefined,
+  });
+  if (!response.ok) throw new Error(`SRC ${response.status}`);
+  return response.json() as Promise<T>;
+}
+
+async function pool<T>(items: T[], size: number, run: (item: T) => Promise<void>) {
+  let index = 0;
+  await Promise.all(Array.from({ length: size }, async () => {
+    while (index < items.length) await run(items[index++]);
+  }));
+}
+
+type Board = { game: string; category: string; categoryName: string; platform: "gcn" | "pc" | "other"; mode: "solo" | "coop"; variables: [string, string][]; label: string };
+
+async function boards(): Promise<Board[]> {
+  const found: Board[] = [];
+  for (const game of games) {
+    const categories = await src<{ data: { id: string; name: string; type: string }[] }>(`/games/${game.id}/categories`);
+    for (const category of categories.data.filter((item) => item.type === "per-game")) {
+      const variables = await src<{ data: { id: string; name: string; "is-subcategory": boolean; values: { values: Record<string, { label: string }> } }[] }>(`/categories/${category.id}/variables`);
+      const choices = variables.data.filter((variable) => variable["is-subcategory"]).map((variable) =>
+        Object.entries(variable.values.values).map(([value, info]) => ({
+          variable: variable.id,
+          value,
+          label: info.label,
+          platform: variable.name === "Platform",
+          coop: variable.name.startsWith("Solo") && /co-?op/i.test(info.label),
+        })),
+      );
+      const combos: { variable: string; value: string; label: string; platform: boolean; coop: boolean }[][] = choices.reduce((sets, choice) =>
+        sets.flatMap((set) => choice.map((option) => [...set, option])), [[]] as { variable: string; value: string; label: string; platform: boolean; coop: boolean }[][]);
+      for (const combo of combos) {
+        const platformLabel = combo.find((option) => option.platform)?.label ?? "";
+        found.push({
+          game: game.id,
+          category: category.id,
+          categoryName: category.name,
+          platform: /gcn|gamecube/i.test(platformLabel) ? "gcn" : /^pc$/i.test(platformLabel) ? "pc" : platformLabel ? "other" : "gcn",
+          mode: combo.some((option) => option.coop) ? "coop" : "solo",
+          variables: combo.map((option) => [option.variable, option.value]),
+          label: [category.name, ...combo.map((option) => option.label)].join(" · "),
+        });
+      }
+    }
+  }
+  return found;
+}
+
+type BoardPlayer = { rel: string; id?: string; name?: string };
+type BoardRun = { run: { times: { primary_t: number }; players: BoardPlayer[]; weblink: string } };
+
+function runnerId(player: BoardPlayer) {
+  return player.rel === "user" ? player.id : player.name ? `guest:${player.name.toLowerCase()}` : undefined;
+}
+
+type RunnerName = { name: string; weblink: string | null };
+type HistoryRun = {
+  category: string;
+  level: string | null;
+  date: string | null;
+  submitted: string | null;
+  players: { data: (BoardPlayer & Partial<SrcUser>)[] };
+};
+
+async function runHistory(fullGameBoards: Board[]) {
+  const history = new Map<string, RunnerName & { days: Set<string> }>();
+  for (const game of games) {
+    const categories = new Set(fullGameBoards.filter((board) => board.game === game.id).map((board) => board.category));
+    let offset = 0;
+    while (true) {
+      const query = new URLSearchParams({ game: game.id, status: "verified", max: "200", offset: String(offset), embed: "players", orderby: "submitted", direction: "asc" });
+      const page = await src<{ data: HistoryRun[]; pagination: { links: { rel: string }[] } }>(`/runs?${query}`);
+      for (const run of page.data) {
+        const day = (run.date || run.submitted)?.slice(0, 10);
+        if (!day || run.level || !categories.has(run.category)) continue;
+        for (const player of run.players.data) {
+          const id = runnerId(player);
+          if (!id) continue;
+          const runner = history.get(id) ?? {
+            name: player.names?.international ?? player.name ?? id,
+            weblink: player.weblink ?? null,
+            days: new Set<string>(),
+          };
+          runner.days.add(day);
+          history.set(id, runner);
+        }
+      }
+      if (!page.data.length || !page.pagination.links.some((link) => link.rel === "next")) break;
+      offset += page.data.length;
+    }
+  }
+  return history;
+}
+
+function sustainedActivity(days: Set<string>, today: string) {
+  const currentYear = Number(today.slice(0, 4));
+  const years = new Map<number, Map<number, number>>();
+  for (const day of days) {
+    if (day > today || !/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(day)) continue;
+    const year = Number(day.slice(0, 4));
+    const quarter = Math.ceil(Number(day.slice(5, 7)) / 3);
+    const quarters = years.get(year) ?? new Map<number, number>();
+    quarters.set(quarter, (quarters.get(quarter) ?? 0) + 1);
+    years.set(year, quarters);
+  }
+
+  return [...years].sort(([left], [right]) => right - left).map(([year, quarters]) => {
+    let annual = activityPoints.year;
+    for (const count of quarters.values()) {
+      annual += activityPoints.quarter + activityPoints.runDayBonus * count / (count + 3);
+    }
+    return {
+      year,
+      days: [...quarters.values()].reduce((sum, count) => sum + count, 0),
+      quarters: quarters.size,
+      points: annual * 0.5 ** ((currentYear - year) / activityPoints.halfLifeYears),
+    };
+  });
+}
+
+async function rebuild(): Promise<Cache> {
+  const played = new Map<string, Map<string, CategoryResult>>();
+  const names = new Map<string, RunnerName>();
+  const fullGameBoards = await boards();
+  const list = fullGameBoards.filter((board) => board.platform === "gcn" || board.platform === "pc");
+  const [history] = await Promise.all([runHistory(fullGameBoards), pool(list, 4, async (board) => {
+    const query = new URLSearchParams({ embed: "players" });
+    for (const [variable, value] of board.variables) query.set(`var-${variable}`, value);
+    const { data } = await src<{ data: { runs: BoardRun[]; players: { data: SrcUser[] } } }>(
+      `/leaderboards/${board.game}/category/${board.category}?${query}`,
+    );
+    const runs = data.runs.filter(({ run }) => Number.isFinite(run.times.primary_t) && run.times.primary_t > 0);
+    const field = new Set(runs.map(({ run }) => JSON.stringify(run.players.map(runnerId).sort()))).size;
+    if (field < 4) return;
+    const record = runs.reduce((best, { run }) => Math.min(best, run.times.primary_t), Infinity);
+    const profiles = new Map(data.players.data.filter((player) => player.names).map((player) => [player.id, player]));
+
+    for (const { run } of runs) {
+      const solo = board.mode === "solo" ? performancePoints(board.categoryName, field, record, run.times.primary_t) : 0;
+      for (const player of run.players) {
+        const id = runnerId(player);
+        if (!id) continue;
+        const profile = profiles.get(id);
+        if (profile || !names.has(id)) {
+          names.set(id, { name: profile?.names.international ?? player.name ?? id, weblink: profile?.weblink ?? null });
+        }
+        const categories = played.get(id) ?? new Map<string, CategoryResult>();
+        const previous = categories.get(board.category);
+        if (!previous || solo > previous.score || (solo === previous.score && board.label < previous.board)) {
+          categories.set(board.category, { category: board.categoryName, board: board.label, field, time: run.times.primary_t, record, runLink: run.weblink, score: solo });
+        }
+        played.set(id, categories);
+      }
+    }
+  })]);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = [...new Set([...played.keys(), ...history.keys()])].map((id) => {
+    const results = [...(played.get(id)?.values() ?? [])].sort((left, right) => right.score - left.score || left.category.localeCompare(right.category));
+    const weights = [1, 0.35, 0.20];
+    const runs = results.filter((result) => result.score > 0).slice(0, weights.length).map((result, index) => ({
+      ...result, weight: weights[index], points: result.score * weights[index],
+    }));
+    const performance = Math.round(runs.reduce((sum, run) => sum + run.points, 0));
+    const categories = results.map((result) => ({
+      category: result.category, board: result.board, points: result.score > 0 ? participationPoints.solo : participationPoints.coop,
+    }));
+    const participation = categories.reduce((sum, result) => sum + result.points, 0);
+    const past = history.get(id);
+    const years = past ? sustainedActivity(past.days, today) : [];
+    const activity = Math.round(years.reduce((sum, year) => sum + year.points, 0));
+    const known = names.get(id) ?? past;
+    return { id, name: known?.name ?? id, weblink: known?.weblink ?? null, performance, participation, activity, total: performance + participation + activity, runs, categories, years };
+  });
+  const saved = { fetchedAt: Date.now(), rows };
+  remember(saved);
+  await writeSharedValue("src-performance-v6", JSON.stringify(saved)).catch(() => {});
+  return saved;
+}
+
+let memory: Cache | null = null;
+
+function remember(saved: Cache) {
+  memory = saved;
+  try {
+    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+    const temporary = `${cacheFile}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(saved));
+    fs.renameSync(temporary, cacheFile);
+  } catch { /* Vercel cannot persist files on the server. */ }
+}
+
+function readCache(): Cache | null {
+  if (memory && Date.now() - memory.fetchedAt < maxAge) return memory;
+  try {
+    memory = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as Cache;
+    return memory;
+  } catch {
+    return null;
+  }
+}
+
+let pending: Promise<Cache> | null = null;
+
+async function srcTable() {
+  const cached = readCache();
+  if (cached && Date.now() - cached.fetchedAt < maxAge) return cached;
+  try {
+    const shared = await readSharedValue("src-performance-v6");
+    if (shared) {
+      const parsed = JSON.parse(shared) as Cache;
+      if (parsed?.fetchedAt && Date.now() - parsed.fetchedAt < maxAge && Array.isArray(parsed.rows)) {
+        memory = parsed;
+        return parsed;
+      }
+    }
+  } catch { /* Rebuild from Speedrun.com when shared storage is down. */ }
+  pending ??= rebuild().finally(() => { pending = null; });
+  if (cached) {
+    pending.catch(() => {});
+    return cached;
+  }
+  return pending;
+}
+
+const coolestto = "v81k1wrj";
+const preferredRaceSeeds = [coolestto, "jn3l56wx"]; // Ellie is next on head-to-head race results.
+const gameCubePlatforms = ["4p9z06rn", "lq60qp94"]; // GameCube (including Dolphin) and Wii backwards compatibility.
+
+type ComparedRun = { key: string; time: number };
+type GameCubeRunner = { name: string; bests: Map<string, ComparedRun>; days: Set<string> };
+type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
+
+async function loadGameCubeRunners() {
+  const runners = new Map<string, GameCubeRunner>();
+  const today = new Date().toISOString().slice(0, 10);
+  const game = games[0].id;
+  await Promise.all(gameCubePlatforms.map(async (platform) => {
+    let offset = 0;
+    while (true) {
+      const query = new URLSearchParams({ game, platform, status: "verified", max: "200", offset: String(offset), embed: "players" });
+      const page = await src<{ data: GameCubeRun[]; pagination: { links: { rel: string }[] } }>(`/runs?${query}`, 300);
+      for (const run of page.data) {
+        const time = run.times.primary_t;
+        const profile = run.players.data[0];
+        if (run.level || run.system.platform !== platform || run.players.data.length !== 1 || !profile?.id || !profile.names || !Number.isFinite(time) || time <= 0) continue;
+        const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), days: new Set<string>() };
+        const values = Object.entries(run.values ?? {}).sort().map(([key, value]) => `${key}=${value}`).join(",");
+        const key = `${run.category}:${values}`;
+        if (time < (runner.bests.get(key)?.time ?? Infinity)) runner.bests.set(key, { key, time });
+        const day = (run.date || run.submitted)?.slice(0, 10);
+        if (day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day)) runner.days.add(day);
+        runners.set(profile.id, runner);
+      }
+      if (!page.data.length || !page.pagination.links.some(({ rel }) => rel === "next")) break;
+      offset += page.data.length;
+    }
+  }));
+  return runners;
+}
+
+let gameCubeCache: { expiresAt: number; runners: Map<string, GameCubeRunner> } | undefined;
+let gameCubePending: Promise<Map<string, GameCubeRunner>> | undefined;
+
+async function gameCubeRunners() {
+  if (gameCubeCache && gameCubeCache.expiresAt > Date.now()) return gameCubeCache.runners;
+  gameCubePending ??= loadGameCubeRunners().then((runners) => {
+    gameCubeCache = { expiresAt: Date.now() + 300_000, runners };
+    return runners;
+  }).catch(() => gameCubeCache?.runners ?? new Map<string, GameCubeRunner>()).finally(() => {
+    gameCubePending = undefined;
+  });
+  return gameCubePending;
+}
+
+export function medianRatio(reference: ComparedRun[], player: ComparedRun[]) {
+  const times = new Map(reference.map((run) => [run.key, run.time]));
+  const ratios = player.flatMap((run) => {
+    const theirs = times.get(run.key);
+    return theirs ? [run.time / theirs] : [];
+  }).sort((left, right) => left - right);
+  if (!ratios.length) return null;
+  return ratios[Math.floor(ratios.length / 2)];
+}
+
+export async function orderSeeds(players: { id: string; srcId?: string; name: string; cup: number }[]) {
+  const runners = players.some(({ srcId }) => srcId && !preferredRaceSeeds.includes(srcId))
+    ? await gameCubeRunners() : new Map<string, GameCubeRunner>();
+  const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
+  const ranked = players.map((player) => {
+    const preferred = preferredRaceSeeds.indexOf(player.srcId ?? "");
+    const bests = player.srcId ? runners.get(player.srcId)?.bests : undefined;
+    return { ...player, priority: preferred < 0 ? Infinity : preferred, ratio: bests ? medianRatio(reference, [...bests.values()]) : null };
+  });
+  ranked.sort((left, right) => {
+    if (left.priority !== right.priority) return left.priority - right.priority;
+    if (left.ratio == null && right.ratio == null) return right.cup - left.cup || left.name.localeCompare(right.name);
+    if (left.ratio == null) return 1;
+    if (right.ratio == null) return -1;
+    return left.ratio - right.ratio || left.name.localeCompare(right.name);
+  });
+  return ranked.map((player) => player.id);
+}
+
+export const performanceSoftCap = { threshold: 900, excessPercent: 35 };
+export const cupScoring = { entry: 10, placementPercent: 50 };
+type CupResult = { event: string; name: string; url?: string; placement: number; points: number };
+
+export async function allTime() {
+  let table: CareerRow[] = [];
+  try {
+    table = (await srcTable()).rows;
+  } catch { /* Completed Baby Cup results can still be shown. */ }
+  const rows = new Map(table.map((row) => {
+    const rawPerformance = row.performance;
+    const excess = Math.max(0, rawPerformance - performanceSoftCap.threshold);
+    const performance = rawPerformance - excess + Math.round(excess * performanceSoftCap.excessPercent / 100);
+    return [row.id, { ...row, rawPerformance, performance, total: performance + row.participation + row.activity, cup: 0, cupResults: [] as CupResult[] }];
+  }));
+  function creditCup(id: string, name: string, srcId: string | undefined, result: Omit<CupResult, "points">) {
+    const points = cupScoring.entry + Math.round(placementPoints(result.placement) * cupScoring.placementPercent / 100);
+    const row = rows.get(id) ?? {
+      id, name, weblink: srcId ? `https://www.speedrun.com/users/${encodeURIComponent(srcId)}` : null,
+      rawPerformance: 0, performance: 0, participation: 0, activity: 0, total: 0, cup: 0,
+      runs: [], categories: [], years: [], cupResults: [],
+    };
+    row.cup += points;
+    row.total += points;
+    row.cupResults.push({ ...result, points });
+    rows.set(id, row);
+  }
+
+  for (const event of archivedBabyCups) {
+    for (const result of event.results) {
+      creditCup(result.srcId, result.name, result.srcId, {
+        event: event.id, name: event.name, url: event.url, placement: result.placement,
+      });
+    }
+  }
+
+  const data = await readSeason();
+  const players = new Map(data.players.map((player) => [player.id, player]));
+  for (const event of seasonEvents) {
+    for (const result of completedEventResults(data, event.id)) {
+      const player = players.get(result.id);
+      creditCup(player?.srcId ?? `cup:${result.id}`, player?.srcName ?? player?.name ?? result.id, player?.srcId, {
+        event: event.id, name: event.name, placement: result.placement,
+      });
+    }
+  }
+  return [...rows.values()].sort((left, right) => right.total - left.total || right.performance - left.performance || left.name.localeCompare(right.name));
+}
+
+export async function forecastEntrants(excludedSrcIds: Set<string>) {
+  const year = new Date().getUTCFullYear();
+  const runners = await gameCubeRunners();
+  const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
+  const history = new Map<string, { name: string; cups: number; points: number }>();
+  function credit(srcId: string, name: string, placement: number) {
+    const runner = history.get(srcId) ?? { name, cups: 0, points: 0 };
+    runner.cups++;
+    runner.points += placementPoints(placement);
+    history.set(srcId, runner);
+  }
+  for (const event of archivedBabyCups) {
+    for (const result of event.results) credit(result.srcId, result.name, result.placement);
+  }
+  const data = await readSeason();
+  const players = new Map(data.players.map((player) => [player.id, player]));
+  for (const event of seasonEvents) {
+    for (const result of completedEventResults(data, event.id)) {
+      const player = players.get(result.id);
+      if (player?.srcId) credit(player.srcId, player.srcName || player.name, result.placement);
+    }
+  }
+  return [...new Set([...runners.keys(), ...history.keys()])].flatMap((srcId) => {
+    if (excludedSrcIds.has(srcId)) return [];
+    const runner = runners.get(srcId);
+    const past = history.get(srcId);
+    const recentDays = [...(runner?.days ?? [])].reduce((days, day) =>
+      days + (day.startsWith(`${year}-`) ? 1 : day.startsWith(`${year - 1}-`) ? 0.5 : 0), 0);
+    const ratio = runner ? medianRatio(reference, [...runner.bests.values()]) : null;
+    if (!past && (recentDays < 2 || ratio === null)) return [];
+    const performance = ratio ? 500 / Math.max(1, ratio) ** 3 : 0;
+    const score = performance + Math.min(recentDays, 24) * 12 + Math.min(past?.cups ?? 0, 3) * 150;
+    return [{ srcId, name: runner?.name ?? past!.name, cup: past?.points ?? 0, score }];
+  }).sort((left, right) => right.score - left.score || left.name.localeCompare(right.name)).slice(0, 8);
+}

@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { playerCookie } from "../../lib/auth";
+import { seasonEvents } from "../../lib/season";
+import { currentEvent, eventPreview, eventState, projectedSeeds, readSeason } from "../../lib/store";
+
+export const metadata: Metadata = {
+  title: "Bracket | Baby Cup",
+  description: "The current Baby Cup double-elimination bracket. Each match is one run.",
+};
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+function BracketSides({ sides }: { sides: ReturnType<typeof eventState>["sides"] }) {
+  return sides.map((side) => (
+    <div className="bracket-side" key={side.title}>
+      <h3>{side.title}</h3>
+      <div className="rounds">
+        {side.rounds.map((round) => (
+          <div className="round" key={round.title}>
+            <h4>{round.title}</h4>
+            {round.matches.map((match) => (
+              <div className={match.players.some((player) => player.winner) ? "match complete" : "match"} key={match.id}>
+                {match.players.map((player, index) => (
+                  <p className={player.winner ? "match-player winner" : "match-player"} key={`${match.id}-${index}`}>
+                    <span>{player.name}</span>
+                    {player.score ? <span className="score">{player.score}</span> : null}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  ));
+}
+
+export default async function BracketPage() {
+  const data = await readSeason();
+  const { event, state } = await currentEvent(data);
+  const playerId = await playerCookie();
+  const mine = playerId ? state.ready.find((match) => match.players.some((player) => player.id === playerId)) : null;
+  const status = state.complete ? "Finished" : "In progress";
+  const next = seasonEvents.find((item) => eventState(item.id, data).next);
+  const [preview, projection] = next ? await Promise.all([eventPreview(next.id, data), projectedSeeds(next.id, data)]) : [null, []];
+
+  return (
+    <main className="wrap section bracket-page">
+      <h1>Bracket</h1>
+      <p className="section-copy">Each match is one run. Fastest time advances.</p>
+      {state.matches.length ? <section className="bracket-event" id={event.id}>
+        <h2>{event.name}</h2>
+        <p className="section-copy">{event.window} · {status}</p>
+        {mine ? <p className="section-copy"><Link className="action-link" href={`/race/${event.id}/${mine.id}`}>Enter your race room</Link></p> : null}
+        <BracketSides sides={state.sides} />
+      </section> : null}
+      {next && preview ? <section className="bracket-event" id={next.id}>
+        <h2>{next.name}</h2>
+        <p className="section-copy">{next.window} · Bracket preview</p>
+        {projection.length ? <details className="panel scoring-details" open>
+          <summary>Projected seeds</summary>
+          <p className="section-copy">Includes likely entrants based on solo full-game GameCube runs on the main LSW1 leaderboard and past Baby Cups. The bracket below uses confirmed registrations.</p>
+          <ol className="projected-seeds">{projection.map((seed) => (
+            <li key={seed.id}>{seed.name} <span className="section-copy">· {seed.registered ? "Registered" : "Not registered"}</span></li>
+          ))}</ol>
+        </details> : null}
+        {preview.sides.length ? <BracketSides sides={preview.sides} />
+          : <p className="panel live">The bracket preview appears once two runners enter.</p>}
+      </section> : null}
+    </main>
+  );
+}
