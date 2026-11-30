@@ -15,10 +15,13 @@ function remoteStorage() {
   const url = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/, "");
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) return { url, token };
-  if (url || token || process.env.VERCEL === "1") {
+  return null;
+}
+
+function storageRequired() {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
     throw new Error("Baby Cup shared storage is not configured");
   }
-  return null;
 }
 
 async function redis<T>(config: { url: string; token: string }, command: (string | number)[]) {
@@ -74,12 +77,15 @@ function readLocal() {
 
 export async function readSeason(): Promise<Database> {
   const config = remoteStorage();
-  return config ? decodeStored(await redis<unknown>(config, ["GET", key])) : readLocal();
+  if (config) return decodeStored(await redis<unknown>(config, ["GET", key]));
+  if (process.env.VERCEL === "1") return blank();
+  return readLocal();
 }
 
 export async function updateSeason<T>(update: (data: Database) => T): Promise<T> {
   const config = remoteStorage();
   if (!config) {
+    if (process.env.VERCEL === "1") storageRequired();
     const data = readLocal();
     const result = update(data);
     fs.mkdirSync(path.dirname(file), { recursive: true });
