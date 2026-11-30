@@ -1,6 +1,10 @@
-# Baby Cup
+# Project constraints
 
-`npm run check` typechecks the app. `npm run build` is the production build. Season storage and environment variables are documented in `SEASON.md`. Do not commit `.env*` or `data/`.
+The season format lives in [SEASON.md](SEASON.md). How to run, test, and deploy lives in [README.md](README.md).
+
+`data/season.json` and `.env*` stay off the remote. Production season state goes to Redis. Do not commit Speedrun.com cache files or credentials.
+
+Category Extensions are not part of the all-time score. A GameCube board is the result that counts. Main changes go through a pull request after the initial repository bootstrap.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

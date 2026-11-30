@@ -24,7 +24,7 @@ function format(ms: number) {
 export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: string }) {
   const [state, setState] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
-  const [now, setNow] = useState(Date.now());
+  const [clock, setClock] = useState<{ now: number; skew: number } | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -33,12 +33,16 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
       const body = await response.json();
       if (stop) return;
       if (!response.ok) setError(body.error ?? "Could not open this race");
-      else setState(body);
+      else {
+        const now = Date.now();
+        setState(body);
+        setClock({ now, skew: body.serverNow - now });
+      }
     }
     load();
     const poll = setInterval(load, 400);
-    const clock = setInterval(() => setNow(Date.now()), 50);
-    return () => { stop = true; clearInterval(poll); clearInterval(clock); };
+    const tick = setInterval(() => setClock((current) => current ? { ...current, now: Date.now() } : current), 50);
+    return () => { stop = true; clearInterval(poll); clearInterval(tick); };
   }, [eventId, matchId]);
 
   async function act(action: string, finish?: { goAt: number | null; time: FormDataEntryValue | null }) {
@@ -52,9 +56,8 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
     else { setError(""); setState(body); }
   }
 
-  if (!state) return <p className="section-copy">{error || "Opening the race room…"}</p>;
-  const skew = state.serverNow - Date.now();
-  const corrected = now + skew;
+  if (!state || !clock) return <p className="section-copy">{error || "Opening the race room…"}</p>;
+  const corrected = clock.now + clock.skew;
   const you = state.players.find((player) => player.id === state.you);
   const untilStart = state.goAt == null ? null : state.goAt - corrected;
   const racing = untilStart != null && untilStart <= 0 && !state.winnerId;

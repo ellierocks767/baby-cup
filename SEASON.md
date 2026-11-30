@@ -28,14 +28,6 @@ Each runner's best three tournament placements count. For example, 1st, 1st, 2nd
 
 Runners create an account, with Discord or a password, and register for qualifiers themselves. A match is played in a race room: both players ready up, the clock starts together, and the faster finish wins. The same account is one player all season, so a rename does not split their points. Confirm the final standings before sending invites.
 
-## Site setup
+Only finished qualifiers score. The championship is a bracket and does not add points. A disqualified player is left out of the points and out of tiebreaks.
 
-Run `npm ci` and `npm run dev`. For a production check, run `npm run build` and `npm start`.
-
-Set the server-side environment variables from [.env.example](.env.example). Locally they live in `.env.local`, and the season is stored in `data/season.json`. On Vercel, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from an Upstash Redis database. Vercel does not keep that file, so registrations, brackets, and race results are saved in Redis instead. The Redis database starts empty. `data/` is not deployed.
-
-- Set `ADMIN_PASSWORD` for the organizer page. Only finished qualifiers score. The championship is a bracket and does not add points. A disqualified player is left out of the points and out of tiebreaks.
-- Set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, and `DISCORD_ORIGIN` to the public site origin, such as `https://baby-cup.vercel.app`. Add `https://that-origin/auth/discord/callback` as a Discord redirect. Login and organizer cookies are marked secure on Vercel.
-- The Twitch page uses [TheRun.gg's live feed](https://therun.gg/api/live). It shows channels with an active LEGO Star Wars: The Video Game run and a live Twitch stream. Runners need to send their splits to TheRun.gg to appear.
-
-The header artwork and podium stud sprites come from the [LSW1 leaderboard theme](https://www.speedrun.com/lsw). The Baby Cup wordmark fill (`#007cff`) matches the GameCube pause menu text blue, sampled from a [Dolphin 1080p capture](https://www.youtube.com/watch?v=8lFWMPx_VaA). The traced SVG lives at [public/lsw/baby-cup-wordmark.svg](public/lsw/baby-cup-wordmark.svg); export PNG from it when the wordmark changes.
+How to run the site and deploy it is in [README.md](README.md).

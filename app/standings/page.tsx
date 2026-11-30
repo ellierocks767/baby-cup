@@ -34,7 +34,7 @@ export default async function StandingsPage({ searchParams }: {
   const rows = seasonRows(await readSeason());
   const tiedAtCutoff = rows.length > finalSlots && rows[finalSlots - 1].rank === rows[finalSlots].rank
     ? rows[finalSlots].rank : finalSlots + 1;
-  let showedCutoff = false;
+  const cutoffIndex = rows.findIndex((row) => row.rank > finalSlots);
 
   return (
     <main className="wrap section standings-page">
@@ -52,11 +52,9 @@ export default async function StandingsPage({ searchParams }: {
       </ol>
       {rows.length ? (
         <ol className="board">
-          {rows.flatMap((row) => {
+          {rows.flatMap((row, index) => {
             const bubble = row.rank >= tiedAtCutoff && row.rank <= finalSlots;
             const outside = row.rank > finalSlots;
-            const cutoff = outside && !showedCutoff;
-            if (cutoff) showedCutoff = true;
             const player = (
               <li key={row.name} className={bubble ? "bubble" : outside ? "outside" : "in"}>
                 <RankMark rank={row.rank} />
@@ -65,7 +63,7 @@ export default async function StandingsPage({ searchParams }: {
                 <span className="board-points">{row.points}</span>
               </li>
             );
-            return cutoff ? [<li key="cutoff" className="cutoff-row">Below the cutoff</li>, player] : [player];
+            return index === cutoffIndex ? [<li key="cutoff" className="cutoff-row">Below the cutoff</li>, player] : [player];
           })}
         </ol>
       ) : <p className="panel live">Points show up here after a qualifier finishes.</p>}
