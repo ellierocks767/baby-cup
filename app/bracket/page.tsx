@@ -61,7 +61,7 @@ export default async function BracketPage() {
         <p className="section-copy">{next.window} · Bracket preview</p>
         {projection.length ? <details className="panel scoring-details" open>
           <summary>Projected seeds</summary>
-          <p className="section-copy">The {projectedFieldSize} likeliest entrants: everyone registered, then the fastest and most active solo GameCube runners on the main LSW1 leaderboard and past Baby Cup players. The bracket below uses confirmed registrations.</p>
+          <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then the fastest solo GameCube runners on the main LSW1 leaderboard with a verified run in the past year, ranked by those runs. The bracket below uses confirmed registrations.</p>
           <ol className="projected-seeds">{projection.map((seed) => (
             <li key={seed.id}>{seed.name} <span className="section-copy">· {seed.registered ? "Registered" : "Not registered"}</span></li>
           ))}</ol>
