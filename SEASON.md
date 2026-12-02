@@ -10,7 +10,7 @@ Run the format from January to May before deciding whether to use it year-round.
 | Qualifier 4 | April | Open entry on the site |
 | Baby Cup Championship | May | Eight invites |
 
-Each event, including the championship, is a double-elimination bracket. Matches are best of one, except the finals. In the qualifiers, the grand final is best of three. In the championship, the winners final, losers final, and grand final are best of three. A grand-final reset uses the grand final's format. The site records the times, advances the winner, and drops the loser. If the undefeated player loses the grand final, it adds the reset match. Players who go out in the same round share that place. Category, timing, setups, forfeits, disqualifications, declined invites, and the cutoff matches are on the [rules page](app/rules/page.tsx).
+Each event, including the championship, is a double-elimination bracket. Matches are best of one, except the finals. In the qualifiers, the grand final is best of three. In the championship, the winners final, losers final, and grand final are best of three. A grand-final reset is one run. The site records the times, advances the winner, and drops the loser. If the undefeated player loses the grand final, it adds the reset match. Players who go out in the same round share that place. Category, timing, setups, forfeits, disqualifications, declined invites, and the cutoff matches are on the [rules page](app/rules/page.tsx).
 
 ## Qualification proposal
 

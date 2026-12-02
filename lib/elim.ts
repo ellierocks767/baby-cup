@@ -28,11 +28,13 @@ export type BracketMatch = { id: string; players: BracketPlayer[] };
 export type BracketRound = { title: string; bestOf: number; matches: BracketMatch[] };
 export type BracketSide = { title: string; rounds: BracketRound[] };
 
-// Qualifiers: grand final (and reset) is best of three. Championship: winners final, losers final, and grand final too.
+// Qualifiers: the grand final is best of three. Championship: winners final, losers final, and grand final too.
+// A grand-final reset is always one run, so a long final does not run to six runs.
 export type SeriesFormat = "qualifier" | "championship";
 
 export function bestOf(matches: Match[], match: Match, format: SeriesFormat) {
-  if (match.side === "grand" || match.side === "reset") return 3;
+  if (match.side === "reset") return 1;
+  if (match.side === "grand") return 3;
   if (format !== "championship") return 1;
   const last = Math.max(0, ...matches.filter((item) => item.side === match.side).map((item) => item.round));
   return match.round === last ? 3 : 1;
