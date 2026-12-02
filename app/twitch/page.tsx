@@ -31,7 +31,7 @@ export default async function TwitchPage() {
           ))}
         </ul>
       ) : (
-        <p className="panel live stream-state stream-empty"><img src="/lsw/baby-bottle.svg" alt="" width={36} height={36} />No tracked runs are live right now.</p>
+        <p className="panel live stream-state stream-empty"><img src="/lsw/sippy-cup-blue.svg" alt="" width={36} height={36} />No tracked runs are live right now.</p>
       )}
     </main>
   );

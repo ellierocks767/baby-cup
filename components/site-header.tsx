@@ -11,7 +11,7 @@ export function SiteHeader({ name }: { name: string | null }) {
     <header className="header">
       <div className="wrap header-inner">
         <Link className="brand" href="/">
-          <img className="brand-icon" src="/lsw/sippy-cup-blue.svg" alt="" width={38} height={38} />
+          <img className="brand-icon" src="/lsw/baby-bottle-blue.svg" alt="" width={38} height={38} />
           <img className="brand-wordmark" src="/lsw/baby-cup-wordmark.webp" alt="Baby Cup" width={244} height={60} />
         </Link>
         <nav aria-label="Main navigation">
