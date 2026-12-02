@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthLink } from "../components/auth-dialog";
 import { playerCookie } from "../lib/auth";
 import { championship, qualifiers } from "../lib/season";
@@ -22,13 +23,13 @@ export default async function Home() {
           <img className="hero-wordmark" src="/lsw/baby-cup-wordmark.webp" alt="Baby Cup" width={244} height={60} />
         </h1>
         <p className="intro">Four qualifiers. A May championship. One run per match, best of three in the finals.</p>
-        <a className="action-link" href="/schedule">See the schedule</a>
+        <Link className="action-link" href="/schedule">See the schedule</Link>
       </div>
     </section>
     <section className="section" id="schedule">
       <h2>Season schedule</h2>
       <p className="section-copy">
-        {signedIn ? <a href="/me">Check registration</a> : <><AuthLink>Log in</AuthLink> to enter an open qualifier.</>}
+        {signedIn ? <Link href="/me">Check registration</Link> : <><AuthLink>Log in</AuthLink> to enter an open qualifier.</>}
       </p>
       <div className="events">
         {[...qualifiers, championship].map(({ id, name, window }, index) => (
@@ -36,7 +37,7 @@ export default async function Home() {
             {index === qualifiers.length ? <img className="event-trophy" src="/lsw/sippy-cup.svg" alt="" width={58} height={58} /> : null}
             <p className="event-window">{window}</p>
             <h3>{name}</h3>
-            {id === currentId ? <a href="/bracket">Bracket</a> : null}
+            {id === currentId ? <Link href="/bracket">Bracket</Link> : null}
           </article>
         ))}
       </div>

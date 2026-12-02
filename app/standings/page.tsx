@@ -1,6 +1,7 @@
 import { CareerBreakdown } from "../../components/career-breakdown";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import Link from "next/link";
+import { Suspense, ViewTransition } from "react";
 import { countedResults, finalSlots, scoring } from "../../lib/season";
 import { activityPoints, allTime, cupScoring, participationPoints, performanceSoftCap } from "../../lib/src";
 import { placeLabel } from "../../lib/placements";
@@ -83,8 +84,8 @@ export default async function StandingsPage({ searchParams }: {
             <li>Each official Baby Cup placement earns {cupScoring.entry} points, plus {cupScoring.placementPercent}% of the placement bonus in the table above, rounded per event. Archived start.gg events count too.</li>
           </ul>
         </details>
-        <Suspense fallback={<p className="panel live">Loading all-time standings…</p>}>
-          <CareerTable searchParams={searchParams} />
+        <Suspense fallback={<ViewTransition exit="reveal-out" default="none"><p className="panel live loading-note">Loading all-time standings…</p></ViewTransition>}>
+          <ViewTransition enter="reveal-in" default="none"><CareerTable searchParams={searchParams} /></ViewTransition>
         </Suspense>
       </section>
     </main>
@@ -113,7 +114,7 @@ async function CareerTable({ searchParams }: Parameters<typeof StandingsPage>[0]
           <label htmlFor="runner">Find a runner</label>
           <input id="runner" name="runner" type="text" defaultValue={runner} />
           <button>Search</button>
-          {runner ? <a href="/standings#all-time">Clear search</a> : null}
+          {runner ? <Link href="/standings#all-time">Clear search</Link> : null}
         </form>
         {matches.length ? <>
           <p className="table-note">{start + 1}–{Math.min(start + pageSize, matches.length)} of {matches.length} runners</p>

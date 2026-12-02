@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthDialog } from "../components/auth-dialog";
+import { PageTransition } from "../components/page-transition";
 import { SiteHeader } from "../components/site-header";
 import { playerCookie } from "../lib/auth";
 import { playerName } from "../lib/store";
@@ -19,7 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <SiteHeader name={id ? await playerName(id) : null} />
         <AuthDialog />
-        {children}
+        <PageTransition>{children}</PageTransition>
         <footer className="wrap footer"><a href="https://www.speedrun.com/lsw">LSW1 leaderboards on Speedrun.com ↗</a><Link href="/admin">Organizer</Link></footer>
       </body>
     </html>
