@@ -37,6 +37,7 @@ test("projected entrants are contenders on recent Any% pace, counting co-op and 
     run("pc", 3000, daysAgo(5), { players: ["pc", "teamB"], mode: "coop" }), // a faster co-op doesn't replace a solo PC run
     run("mixed", 3600, daysAgo(15)), // a slower GameCube Any%...
     run("mixed", 3200, daysAgo(30), { platform: "8gej2n93" }), // ...doesn't hide a faster PC one (3315)
+    run("x7zmyq08", 3300, daysAgo(500), { players: ["x7zmyq08", "partner"], mode: "coop" }), // a past Baby Cup entrant on their lifetime best
     run("oob", 2500, daysAgo(10), { category: "nooob" }), // miscellaneous boards don't count
   ];
   const original = globalThis.fetch;
@@ -49,7 +50,7 @@ test("projected entrants are contenders on recent Any% pace, counting co-op and 
   try {
     const { forecastEntrants } = await import("../lib/src");
     const field = await forecastEntrants(new Set(["v81k1wrj"]), 16);
-    assert.deepEqual(field.map(({ srcId }) => srcId), ["teamA", "pc", "steady", "mixed", "teamB", "returning"]);
+    assert.deepEqual(field.map(({ srcId }) => srcId), ["teamA", "pc", "steady", "x7zmyq08", "mixed", "teamB", "returning"]);
     assert.equal(field.find(({ srcId }) => srcId === "pc")?.ratio, 1.1);
     assert.equal(field.find(({ srcId }) => srcId === "returning")?.ratio, 1.2);
     assert.equal(field.find(({ srcId }) => srcId === "mixed")?.ratio, 1.105);

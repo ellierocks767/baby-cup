@@ -460,7 +460,8 @@ export async function allTime() {
 }
 
 // The likeliest entrants are contenders with a verified run in the recent
-// window, plus anyone who has played a qualifier this season.
+// window, past Baby Cup entrants on their lifetime pace, and anyone who has
+// played a qualifier this season.
 export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
@@ -476,10 +477,11 @@ export async function forecastEntrants(excludedSrcIds: Set<string>, limit: numbe
       season.set(player.srcId, entry);
     }
   }
+  const entered = new Set(archivedBabyCups.flatMap((event) => event.results.map((result) => result.srcId)));
   return [...new Set([...runners.keys(), ...season.keys()])].flatMap((srcId) => {
     if (excludedSrcIds.has(srcId)) return [];
     const runner = runners.get(srcId);
-    const ratio = recentRatio(reference, runner);
+    const ratio = entered.has(srcId) ? paceRatio(reference, runner) : recentRatio(reference, runner);
     const played = season.get(srcId);
     if (!played && (ratio === null || ratio > contenderPace)) return [];
     return [{ srcId, name: runner?.name ?? played!.name, cup: played?.points ?? 0, ratio: ratio ?? paceRatio(reference, runner) }];
