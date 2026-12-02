@@ -50,7 +50,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         </section>
         <section className="panel admin-event">
           <h2>Registration</h2>
-          {!verified ? <p className="section-copy">A verified Speedrun.com profile is required to register so we can use your GameCube runs to seed you.</p> : null}
+          {!verified ? <p className="section-copy">A verified Speedrun.com profile is required to register so we can use your runs to seed you.</p> : null}
           <ul className="entrant-list stack">
             {events.map((event) => (
               <li key={event.id}>
