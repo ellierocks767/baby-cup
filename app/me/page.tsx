@@ -67,7 +67,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           <h2>Your matches</h2>
           {matches.length ? <ul className="entrant-list stack">{matches.map((match) => (
             <li key={`${match.eventId}-${match.matchId}`}>
-              <span>{match.eventName} · {match.round}: you vs {match.opponent}</span>
+              <span>{match.eventName} · {match.round}{match.bestOf > 1 ? ` (best of ${match.bestOf})` : ""}: you vs {match.opponent}</span>
               <Link href={`/race/${match.eventId}/${match.matchId}`}>Enter race room</Link>
             </li>
           ))}</ul> : <p className="section-copy">No matches are waiting on you.</p>}

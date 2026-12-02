@@ -2,13 +2,17 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "crypto";
 import { formatRaceTime } from "./race-time";
 import { readSeason, updateSeason } from "./season-storage";
 export { readSeason } from "./season-storage";
-import { bracketView, clearResult, createBracket, isComplete, placements, playersIn, report, resolveSlot, type Match } from "./elim";
-import { projectionSrcAliases, qualifiers, seasonEvents, standings } from "./season";
+import { bestOf, bracketView, clearResult, createBracket, isComplete, placements, playersIn, report, resolveSlot, type Match, type SeriesFormat } from "./elim";
+import { championship, projectionSrcAliases, qualifiers, seasonEvents, standings } from "./season";
 
 export type Player = { id: string; name: string; passwordHash?: string; passwordSalt?: string; discordId?: string; discordUsername?: string; srcId?: string; srcName?: string; srcVerified?: boolean };
 export type Entrant = { playerId: string; disqualified?: boolean };
 export type EventRecord = { entrants: Entrant[]; matches: Match[]; registrationOpen?: boolean; seeds?: string[]; seedLocks?: Record<string, number> };
 export type Database = { players: Player[]; events: Record<string, EventRecord> };
+
+function formatOf(eventId: string): SeriesFormat {
+  return eventId === championship.id ? "championship" : "qualifier";
+}
 
 function recordOf(data: Database, eventId: string) {
   return data.events[eventId] ??= { entrants: [], matches: [] };
@@ -158,7 +162,7 @@ function racers(matches: Match[], matchId: string) {
   return [left, right] as const;
 }
 
-function settleRace(record: EventRecord, matchId: string) {
+function settleRace(eventId: string, record: EventRecord, matchId: string) {
   const match = record.matches.find((item) => item.id === matchId);
   const players = match ? playersIn(record.matches, matchId) : null;
   if (!match?.race || !players) return;
@@ -179,7 +183,19 @@ function settleRace(record: EventRecord, matchId: string) {
     const result = match.race?.results[id];
     return result?.kind === "time" ? formatRaceTime(result.ms) : result ? "Forfeit" : "";
   };
-  record.matches = report(record.matches, matchId, winnerId, { [left]: score(left), [right]: score(right) });
+  const scores = { [left]: score(left), [right]: score(right) };
+  const length = bestOf(record.matches, match, formatOf(eventId));
+  if (length === 1) {
+    record.matches = report(record.matches, matchId, winnerId, scores);
+    return;
+  }
+  match.games = [...(match.games ?? []), { winnerId, scores }];
+  const wins = (id: string) => match.games!.filter((game) => game.winnerId === id).length;
+  if (wins(winnerId) * 2 <= length) {
+    match.race = { ready: [], results: {} };
+    return;
+  }
+  record.matches = report(record.matches, matchId, winnerId, { [left]: String(wins(left)), [right]: String(wins(right)) });
 }
 
 function raceMatch(data: Database, eventId: string, matchId: string, playerId: string) {
@@ -227,7 +243,7 @@ export function confirmRaceTime(eventId: string, matchId: string, playerId: stri
     const ms = Number(parts[1]) * 60000 + Number(parts[2]) * 1000 + Number(parts[3]);
     if (!Number.isSafeInteger(ms) || ms <= 0) throw new Error("Enter a valid finish time");
     race.results[playerId] = { kind: "time", ms, confirmed: true };
-    settleRace(record, matchId);
+    settleRace(eventId, record, matchId);
     sweep(record);
   });
 }
@@ -239,7 +255,7 @@ export function forfeitRace(eventId: string, matchId: string, playerId: string) 
     match.race ??= { ready: [], results: {} };
     if (match.race.results[playerId]) throw new Error("You already finished this race");
     match.race.results[playerId] = { kind: "forfeit" };
-    settleRace(record, matchId);
+    settleRace(eventId, record, matchId);
     sweep(record);
   });
 }
@@ -253,6 +269,7 @@ export async function raceSnapshot(eventId: string, matchId: string, playerId: s
   const names = new Map(data.players.map((player) => [player.id, displayPlayerName(player)]));
   const now = Date.now();
   const result = (id: string) => match.race?.results[id] ?? null;
+  const games = match.games ?? [];
   return {
     eventId,
     matchId,
@@ -263,6 +280,9 @@ export async function raceSnapshot(eventId: string, matchId: string, playerId: s
     tied: match.race?.tied ?? false,
     winnerId: match.winnerId ?? null,
     scores: match.scores ?? {},
+    bestOf: bestOf(record.matches, match, formatOf(eventId)),
+    games,
+    wins: Object.fromEntries(players.map((id) => [id, games.filter((game) => game.winnerId === id).length])),
   };
 }
 
@@ -331,6 +351,7 @@ export async function openMatches(playerId: string) {
         eventId: event.id,
         eventName: event.name,
         round,
+        bestOf: bestOf(record.matches, match, formatOf(event.id)),
         matchId: match.id,
         opponent: names.get(opponent) ?? opponent,
         opponentId: opponent,
@@ -368,7 +389,7 @@ export function removeEntrant(eventId: string, playerId: string) {
 }
 
 function racingStarted(record: EventRecord) {
-  return record.matches.some((match) => Boolean(match.scores) || Boolean(match.votes)
+  return record.matches.some((match) => Boolean(match.scores) || Boolean(match.votes) || Boolean(match.games?.length)
     || Boolean(match.race && (match.race.ready.length || match.race.goAt || Object.keys(match.race.results).length)));
 }
 
@@ -409,7 +430,7 @@ export async function eventPreview(eventId: string, data: Database) {
   const names = new Map(candidates.map(({ id, name }) => [id, name]));
   return {
     seeds: order.map((id) => ({ id, name: names.get(id) ?? id })),
-    sides: order.length >= 2 ? bracketView(createBracket(order), names) : [],
+    sides: order.length >= 2 ? bracketView(createBracket(order), names, formatOf(eventId)) : [],
   };
 }
 
@@ -572,7 +593,7 @@ export function eventState(eventId: string, data: Database) {
   return {
     entrants: (record?.entrants ?? []).map((entrant) => ({ ...entrant, name: names.get(entrant.playerId) ?? entrant.playerId })),
     matches,
-    sides: matches.length ? bracketView(matches, names) : [],
+    sides: matches.length ? bracketView(matches, names, formatOf(eventId)) : [],
     complete: isComplete(matches),
     registrationOpen: Boolean(record?.registrationOpen) && !matches.length,
     next: eventId === nextUnstarted(data),

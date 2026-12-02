@@ -6,7 +6,7 @@ import { currentEvent, eventPreview, eventState, projectedSeeds, readSeason } fr
 
 export const metadata: Metadata = {
   title: "Bracket | Baby Cup",
-  description: "The current Baby Cup double-elimination bracket. Each match is one run.",
+  description: "The current Baby Cup double-elimination bracket. Most matches are one run, and the finals are best of three.",
 };
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ function BracketSides({ sides }: { sides: ReturnType<typeof eventState>["sides"]
       <div className="rounds">
         {side.rounds.map((round) => (
           <div className="round" key={round.title}>
-            <h4>{round.title}</h4>
+            <h4>{round.title}{round.bestOf > 1 ? ` · Best of ${round.bestOf}` : ""}</h4>
             {round.matches.map((match) => (
               <div className={match.players.some((player) => player.winner) ? "match complete" : "match"} key={match.id}>
                 {match.players.map((player, index) => (
@@ -49,7 +49,7 @@ export default async function BracketPage() {
   return (
     <main className="wrap section bracket-page">
       <h1>Bracket</h1>
-      <p className="section-copy">Each match is one run. Fastest time advances.</p>
+      <p className="section-copy">Each match is one run, except the rounds marked best of three. Fastest time wins each run.</p>
       {state.matches.length ? <section className="bracket-event" id={event.id}>
         <h2>{event.name}</h2>
         <p className="section-copy">{event.window} · {status}</p>
