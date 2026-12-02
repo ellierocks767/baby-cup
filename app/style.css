@@ -7,6 +7,9 @@
   --muted: #afbcd0;
   --blue: #76baff;
   --gold: #f4ce70;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --quick: 140ms;
 }
 
 * { box-sizing: border-box; }
@@ -161,7 +164,12 @@ main > .section-copy { max-width: 65ch; }
 .hero-wordmark { width: min(100% - 74px, clamp(215px, 26vw + 8px, 300px)); }
 .hero-cup { width: clamp(52px, 6vw, 64px); height: auto; flex: none; filter: drop-shadow(0 0 14px #448fff55); }
 nav a, nav .text-button { padding-block: 12px; }
-nav a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -2px var(--blue); }
+nav a { position: relative; }
+nav a[aria-current="page"] { color: var(--text); }
+.nav-indicator, .nav-pending { position: absolute; inset: auto 0 0; height: 2px; border-radius: 2px; pointer-events: none; }
+.nav-indicator { background: var(--blue); }
+.nav-pending { opacity: 0; background: linear-gradient(90deg, transparent, var(--blue), transparent) 0 0 / 200% 100%; }
+.nav-pending.is-pending { opacity: 1; }
 nav .text-button { color: var(--blue); }
 nav a[href="/me"] { overflow-wrap: anywhere; }
 .brand-icon { filter: drop-shadow(0 0 8px #448fff55); }
@@ -372,10 +380,15 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-cup { animation: cup-settle 650ms cubic-bezier(.25, .8, .4, 1) both; transform-origin: 45% 85%; }
-  .career-breakdown[open] .career-breakdown-grid { animation: panel-arrive 180ms ease-out; transform-origin: top left; }
-  .auth-dialog[open] { animation: panel-arrive 180ms ease-out; }
-  .event, .schedule-event, .action-link, .stream-list .panel { transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease; }
-  .brand-icon { transition: transform 180ms ease; }
+  .career-breakdown[open] .career-breakdown-grid { animation: panel-arrive 180ms var(--ease-out); transform-origin: top left; }
+  .auth-dialog[open] { animation: panel-arrive 180ms var(--ease-out); }
+  .auth-dialog[open]::backdrop { animation: fade-in 180ms var(--ease-out); }
+  .event, .schedule-event, .action-link, .stream-list .panel { transition: transform var(--quick) var(--ease-out), border-color var(--quick) ease, background-color var(--quick) ease; }
+  nav a, .footer a { transition: color var(--quick) ease; }
+  .brand-icon { transition: transform 180ms var(--ease-out); }
+  .action-link:active { transform: scale(.97); transition-duration: 60ms; }
+  /* Shows only if a click is still waiting after a beat, so fast pages never flash it. */
+  .nav-pending.is-pending { animation: fade-in 120ms 120ms both, shimmer 900ms linear 120ms infinite; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .event:hover, .schedule-event:hover, .action-link:hover, .stream-list .panel:hover { transform: translateY(-2px); border-color: var(--blue); }
@@ -383,6 +396,24 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
   .brand:hover .brand-icon { transform: rotate(-10deg); }
 }
 
+/* Page transitions: the header and footer stay put, the page swaps quickly. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(.page-exit) { animation: page-out 90ms var(--ease-in) both; }
+::view-transition-new(.page-enter) { animation: page-in 220ms var(--ease-out) 80ms both; }
+::view-transition-group(nav-indicator) { animation-duration: 260ms; animation-timing-function: var(--ease-out); }
+::view-transition-old(.reveal-out) { animation: fade-out 100ms ease-in both; }
+::view-transition-new(.reveal-in) { animation: page-in 220ms var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+
+@keyframes page-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes cup-settle {
   from { transform: translateY(5px) rotate(-13deg); }
   60% { transform: translateY(-4px) rotate(7deg); }
