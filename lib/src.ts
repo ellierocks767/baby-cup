@@ -271,13 +271,12 @@ const pcPlatform = "8gej2n93";
 // PC loads are faster. A PC Any% is about two minutes quicker than the same run on GameCube.
 export const pcLoadSeconds = 115;
 
-type ComparedRun = { key: string; time: number };
+type ComparedRun = { key: string; time: number; anyPercent?: boolean };
 type GameCubeRunner = {
   name: string;
-  bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>; // solo GameCube runs
-  // Any% stand-ins for runners without a solo GameCube Any%: solo PC first, then co-op.
-  pc: Map<string, ComparedRun>; pcRecent: Map<string, ComparedRun>;
-  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>;
+  // Solo runs: every main GameCube board, plus PC Any% with its load time added back.
+  bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>;
+  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>; // co-op Any%
   days: Set<string>;
 };
 // Projections and seeding judge runners on what they have run lately.
@@ -303,8 +302,8 @@ async function seedingCategories(game: string) {
   return { counted, anyPercent, ignored, coop };
 }
 
-function keepFaster(runs: Map<string, ComparedRun>, key: string, time: number) {
-  if (time < (runs.get(key)?.time ?? Infinity)) runs.set(key, { key, time });
+function keepFaster(runs: Map<string, ComparedRun>, key: string, time: number, anyPercent: boolean) {
+  if (time < (runs.get(key)?.time ?? Infinity)) runs.set(key, { key, time, anyPercent });
 }
 
 async function loadGameCubeRunners() {
@@ -331,12 +330,12 @@ async function loadGameCubeRunners() {
         const dated = day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
         for (const profile of run.players.data) {
           if (!profile.id || !profile.names) continue;
-          const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), pc: new Map(), pcRecent: new Map(), coop: new Map(), coopRecent: new Map(), days: new Set<string>() };
-          const [all, recent] = together ? [runner.coop, runner.coopRecent] : onGameCube ? [runner.bests, runner.recent] : [runner.pc, runner.pcRecent];
-          keepFaster(all, key, time);
+          const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), coop: new Map(), coopRecent: new Map(), days: new Set<string>() };
+          const [all, recent] = together ? [runner.coop, runner.coopRecent] : [runner.bests, runner.recent];
+          keepFaster(all, key, time, anyPercent.has(run.category));
           if (dated) {
             runner.days.add(dated);
-            if (dated >= since) keepFaster(recent, key, time);
+            if (dated >= since) keepFaster(recent, key, time, anyPercent.has(run.category));
           }
           runners.set(profile.id, runner);
         }
@@ -372,19 +371,24 @@ export function medianRatio(reference: ComparedRun[], player: ComparedRun[]) {
   return ratios[Math.floor(ratios.length / 2)];
 }
 
-// Solo GameCube runs, with solo PC or else co-op Any% standing in where a runner has no solo GameCube Any%.
-function evidence(...tiers: Map<string, ComparedRun>[]) {
-  return [...new Map(tiers.reverse().flatMap((tier) => [...tier])).values()];
+const anyPercentRuns = (runs: Map<string, ComparedRun>) => [...runs.values()].filter((run) => run.anyPercent);
+
+// Best solo Any% (GameCube, or PC plus load time), then co-op Any%.
+function anyPercentRatio(reference: ComparedRun[], solo: Map<string, ComparedRun>, coop: Map<string, ComparedRun>) {
+  return medianRatio(reference, anyPercentRuns(solo)) ?? medianRatio(reference, anyPercentRuns(coop));
 }
 
 function recentRatio(reference: ComparedRun[], runner: GameCubeRunner | undefined) {
-  return runner ? medianRatio(reference, evidence(runner.recent, runner.pcRecent, runner.coopRecent)) : null;
+  return runner ? anyPercentRatio(reference, runner.recent, runner.coopRecent) : null;
 }
 
-// Recent runs when there are any, otherwise lifetime bests.
+// Recent Any% first, then lifetime Any%. Other GameCube boards only judge runners who have never run Any%.
 function paceRatio(reference: ComparedRun[], runner: GameCubeRunner | undefined) {
   if (!runner) return null;
-  return recentRatio(reference, runner) ?? medianRatio(reference, evidence(runner.bests, runner.pc, runner.coop));
+  return recentRatio(reference, runner)
+    ?? medianRatio(reference, [...runner.recent.values()])
+    ?? anyPercentRatio(reference, runner.bests, runner.coop)
+    ?? medianRatio(reference, [...runner.bests.values()]);
 }
 
 export async function orderSeeds(players: { id: string; srcId?: string; name: string; cup: number }[]) {
