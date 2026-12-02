@@ -11,7 +11,7 @@ const run = (player: string, seconds: number, date: string) => ({
   players: { data: [{ id: player, names: { international: player } }] },
 });
 
-test("projected entrants are the fastest runners on runs from the past year", async () => {
+test("projected entrants are contenders on runs from the past six months", async () => {
   process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), "baby-cup-forecast-")));
   for (const name of ["VERCEL", "KV_REST_API_URL", "UPSTASH_REDIS_REST_URL", "REDIS_URL", "KV_URL"]) delete process.env[name];
   const runs = [
@@ -20,6 +20,8 @@ test("projected entrants are the fastest runners on runs from the past year", as
     run("returning", 2900, daysAgo(4 * 365)), // an old record...
     run("returning", 3600, daysAgo(60)), // ...and a slower run this year
     run("steady", 3300, daysAgo(100)),
+    run("lapsed", 3100, daysAgo(250)), // ran this year, but not in the last six months
+    run("casual", 4300, daysAgo(20)), // recent, but far off the pace
   ];
   const original = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL | Request) => {
