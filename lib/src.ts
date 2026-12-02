@@ -271,7 +271,9 @@ const gameCubePlatforms = ["4p9z06rn", "lq60qp94"]; // GameCube (including Dolph
 type ComparedRun = { key: string; time: number };
 type GameCubeRunner = { name: string; bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>; days: Set<string> };
 // Projections and seeding judge runners on what they have run lately.
-export const recentWindowDays = 365;
+export const recentWindowDays = 183;
+// A projected entrant's recent pace is within 20% of coolestto's bests.
+export const contenderPace = 1.2;
 type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
 
 async function loadGameCubeRunners() {
@@ -404,8 +406,8 @@ export async function allTime() {
   return [...rows.values()].sort((left, right) => right.total - left.total || right.performance - left.performance || left.name.localeCompare(right.name));
 }
 
-// The likeliest entrants are the fastest runners with a verified solo GameCube
-// run in the recent window, plus anyone who has played a qualifier this season.
+// The likeliest entrants are contenders with a verified solo GameCube run in
+// the recent window, plus anyone who has played a qualifier this season.
 export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
@@ -426,7 +428,7 @@ export async function forecastEntrants(excludedSrcIds: Set<string>, limit: numbe
     const runner = runners.get(srcId);
     const ratio = runner ? medianRatio(reference, [...runner.recent.values()]) : null;
     const played = season.get(srcId);
-    if (ratio === null && !played) return [];
+    if (!played && (ratio === null || ratio > contenderPace)) return [];
     return [{ srcId, name: runner?.name ?? played!.name, cup: played?.points ?? 0, ratio: ratio ?? paceRatio(reference, runner) }];
   }).sort((left, right) => (left.ratio ?? Infinity) - (right.ratio ?? Infinity) || right.cup - left.cup || left.name.localeCompare(right.name))
     .slice(0, Math.max(0, limit));
