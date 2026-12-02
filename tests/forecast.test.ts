@@ -29,7 +29,7 @@ test("projected entrants are contenders on recent Any% pace, counting co-op and 
     run("returning", 2900, daysAgo(4 * 365)), // an old record...
     run("returning", 3600, daysAgo(60)), // ...and a slower run this year
     run("steady", 3300, daysAgo(100)),
-    run("lapsed", 3100, daysAgo(250)), // ran this year, but not in the last six months
+    run("lapsed", 3100, daysAgo(600)), // ran last year, but not in the last 18 months
     run("casual", 4300, daysAgo(20)), // recent, but far off the pace
     run("pc", 3185, daysAgo(10), { platform: "8gej2n93" }), // 3300 once PC loads are added back
     run("teamA", 3150, daysAgo(10), { players: ["teamA", "teamB"], mode: "coop" }),
@@ -37,7 +37,7 @@ test("projected entrants are contenders on recent Any% pace, counting co-op and 
     run("pc", 3000, daysAgo(5), { players: ["pc", "teamB"], mode: "coop" }), // a faster co-op doesn't replace a solo PC run
     run("mixed", 3600, daysAgo(15)), // a slower GameCube Any%...
     run("mixed", 3200, daysAgo(30), { platform: "8gej2n93" }), // ...doesn't hide a faster PC one (3315)
-    run("x7zmyq08", 3300, daysAgo(500), { players: ["x7zmyq08", "partner"], mode: "coop" }), // a past Baby Cup entrant on their lifetime best
+    run("x7zmyq08", 3300, daysAgo(700), { players: ["x7zmyq08", "partner"], mode: "coop" }), // a past Baby Cup entrant on their lifetime best
     run("oob", 2500, daysAgo(10), { category: "nooob" }), // miscellaneous boards don't count
   ];
   const original = globalThis.fetch;

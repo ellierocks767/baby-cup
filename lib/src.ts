@@ -280,7 +280,7 @@ type GameCubeRunner = {
   days: Set<string>;
 };
 // Projections and seeding judge runners on what they have run lately.
-export const recentWindowDays = 183;
+export const recentWindowDays = 548; // About 18 months.
 // A projected entrant's recent pace is within 20% of coolestto's bests.
 export const contenderPace = 1.2;
 type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
