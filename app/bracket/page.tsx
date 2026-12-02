@@ -61,7 +61,7 @@ export default async function BracketPage() {
         <p className="section-copy">{next.window} · Bracket preview</p>
         {projection.length ? <details className="panel scoring-details" open>
           <summary>Projected seeds</summary>
-          <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then runners on the main LSW1 leaderboard whose best verified Any% from the past 18 months is within 20% of the top pace, ranked by that run. Solo GameCube and PC runs compare directly once PC gets two minutes back for faster loads. Co-op Any% counts only for runners without a solo one. Past Baby Cup entrants are judged on their lifetime best when they haven’t run lately. The bracket below uses confirmed registrations.</p>
+          <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then runners on the main LSW1 leaderboard whose best verified Any% from the past 18 months is within 20% of the top pace, ranked by that run. Solo GameCube and PC runs compare directly once PC gets two minutes back for faster loads. Co-op Any% counts only for player 1, and only for runners without a solo Any%. Past Baby Cup entrants are judged on their lifetime best when they haven’t run lately. The bracket below uses confirmed registrations.</p>
           <ol className="projected-seeds">{projection.map((seed) => (
             <li key={seed.id}>{seed.name} <span className="section-copy">· {seed.registered ? "Registered" : "Not registered"}</span></li>
           ))}</ol>

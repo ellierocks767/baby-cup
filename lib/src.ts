@@ -276,7 +276,7 @@ type GameCubeRunner = {
   name: string;
   // Solo runs: every main GameCube board, plus PC Any% with its load time added back.
   bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>;
-  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>; // co-op Any%
+  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>; // co-op Any% as player 1
   days: Set<string>;
 };
 // Projections and seeding judge runners on what they have run lately.
@@ -328,7 +328,8 @@ async function loadGameCubeRunners() {
         const time = onGameCube ? raw : raw + pcLoadSeconds;
         const day = (run.date || run.submitted)?.slice(0, 10);
         const dated = day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
-        for (const profile of run.players.data) {
+        // In co-op, player 2 gets carried, so only the first-listed runner (player 1) takes the time.
+        for (const profile of together ? run.players.data.slice(0, 1) : run.players.data) {
           if (!profile.id || !profile.names) continue;
           const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), coop: new Map(), coopRecent: new Map(), days: new Set<string>() };
           const [all, recent] = together ? [runner.coop, runner.coopRecent] : [runner.bests, runner.recent];
