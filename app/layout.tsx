@@ -9,7 +9,7 @@ import "./style.css";
 
 export const metadata: Metadata = {
   title: "Baby Cup | LEGO Star Wars: The Video Game",
-  description: "A double-elimination tournament series for LEGO Star Wars: The Video Game. Each match is one run.",
+  description: "A tournament series for LEGO Star Wars: The Video Game. Double-elimination qualifiers and a best-of-three championship.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

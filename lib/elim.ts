@@ -28,16 +28,23 @@ export type BracketMatch = { id: string; players: BracketPlayer[] };
 export type BracketRound = { title: string; bestOf: number; matches: BracketMatch[] };
 export type BracketSide = { title: string; rounds: BracketRound[] };
 
-// Qualifiers: the grand final is best of three. Championship: winners final, losers final, and grand final too.
-// A grand-final reset is always one run, so a long final does not run to six runs.
+// Qualifiers are double elimination: the winners final, losers final, and grand final are best of three,
+// and a grand-final reset is one run so the losers-bracket player has a real shot at the upset.
+// The championship is single elimination, and every match is best of three.
 export type SeriesFormat = "qualifier" | "championship";
+
+export function isSingleElimination(matches: Match[]) {
+  return matches.length > 0 && !matches.some((match) => match.side !== "winners");
+}
+
+function lastRound(matches: Match[], side: Match["side"]) {
+  return Math.max(0, ...matches.filter((item) => item.side === side).map((item) => item.round));
+}
 
 export function bestOf(matches: Match[], match: Match, format: SeriesFormat) {
   if (match.side === "reset") return 1;
-  if (match.side === "grand") return 3;
-  if (format !== "championship") return 1;
-  const last = Math.max(0, ...matches.filter((item) => item.side === match.side).map((item) => item.round));
-  return match.round === last ? 3 : 1;
+  if (format === "championship" || match.side === "grand") return 3;
+  return match.round === lastRound(matches, match.side) ? 3 : 1;
 }
 
 function sizeFor(count: number) {
@@ -66,7 +73,7 @@ function slot(playerId: string | null | undefined): SlotSource {
   return playerId ? { type: "player", playerId } : { type: "bye" };
 }
 
-export function createBracket(playerIds: string[]): Match[] {
+export function createBracket(playerIds: string[], format: SeriesFormat = "qualifier"): Match[] {
   if (playerIds.length < 2) throw new Error("A bracket needs two players");
   const size = sizeFor(playerIds.length);
   const seeds = seedPositions(size);
@@ -97,6 +104,8 @@ export function createBracket(playerIds: string[]): Match[] {
       });
     }
   }
+
+  if (format === "championship") return settle(matches);
 
   const losersRounds = 2 * (winnersRounds - 1);
   for (let round = 1; round <= losersRounds; round++) {
@@ -235,6 +244,10 @@ export function clearResult(matches: Match[], matchId: string) {
 }
 
 export function champion(matches: Match[]) {
+  if (isSingleElimination(matches)) {
+    const last = lastRound(matches, "winners");
+    return matches.find((match) => match.round === last)?.winnerId ?? null;
+  }
   const reset = matches.find((match) => match.id === "reset");
   const grand = matches.find((match) => match.id === "grand");
   if (reset) return reset.winnerId ?? null;
@@ -244,7 +257,7 @@ export function champion(matches: Match[]) {
 }
 
 export function isComplete(matches: Match[]) {
-  if (!matches.some((match) => match.id === "grand")) return false;
+  if (!isSingleElimination(matches) && !matches.some((match) => match.id === "grand")) return false;
   for (const match of matches) {
     if (match.void || match.id === "reset") continue;
     const left = resolveSlot(matches, match.slots[0]);
@@ -257,13 +270,14 @@ export function isComplete(matches: Match[]) {
 export function placements(matches: Match[], playerIds: string[]) {
   if (!isComplete(matches)) return [];
   const winner = champion(matches)!;
+  const single = isSingleElimination(matches);
   const exited = new Map<string, number>();
   for (const match of matches) {
-    if (!match.winnerId || match.side === "winners") continue;
+    if (!match.winnerId || (match.side === "winners" && !single)) continue;
     const left = resolveSlot(matches, match.slots[0]);
     const right = resolveSlot(matches, match.slots[1]);
     const loser = left === match.winnerId ? right : right === match.winnerId ? left : null;
-    if (typeof loser === "string") exited.set(loser, match.side === "losers" ? match.round : 1000);
+    if (typeof loser === "string") exited.set(loser, match.side === "losers" || match.side === "winners" ? match.round : 1000);
   }
   const groups = new Map<number, string[]>();
   for (const id of playerIds) {
@@ -281,16 +295,20 @@ export function placements(matches: Match[], playerIds: string[]) {
   return rows;
 }
 
-function roundTitle(match: Match, lastWinners: number, lastLosers: number) {
+export function roundTitle(matches: Match[], match: Match) {
   if (match.side === "grand") return "Grand Final";
   if (match.side === "reset") return "Grand Final Reset";
-  if (match.side === "winners") return match.round === lastWinners ? "Winners Final" : `Winners Round ${match.round}`;
-  return match.round === lastLosers ? "Losers Final" : `Losers Round ${match.round}`;
+  const last = lastRound(matches, match.side);
+  if (isSingleElimination(matches)) {
+    const fromEnd = last - match.round;
+    return ["Final", "Semifinals", "Quarterfinals"][fromEnd] ?? `Round ${match.round}`;
+  }
+  if (match.side === "winners") return match.round === last ? "Winners Final" : `Winners Round ${match.round}`;
+  return match.round === last ? "Losers Final" : `Losers Round ${match.round}`;
 }
 
 export function bracketView(matches: Match[], names: Map<string, string>, format: SeriesFormat = "qualifier"): BracketSide[] {
-  const lastWinners = Math.max(0, ...matches.filter((match) => match.side === "winners").map((match) => match.round));
-  const lastLosers = Math.max(0, ...matches.filter((match) => match.side === "losers").map((match) => match.round));
+  const single = isSingleElimination(matches);
   const sides = new Map<string, Map<string, BracketMatch[]>>();
   const lengths = new Map<string, number>();
   for (const match of matches) {
@@ -303,14 +321,14 @@ export function bracketView(matches: Match[], names: Map<string, string>, format
       const id = typeof slot === "string" ? slot : "";
       return { name, winner: match.winnerId === id && id !== "", score: id ? match.scores?.[id] ?? null : null };
     });
-    const side = match.side === "grand" || match.side === "reset" ? "Grand final" : match.side === "losers" ? "Losers" : "Winners";
-    const title = roundTitle(match, lastWinners, lastLosers);
+    const side = single ? "Bracket" : match.side === "grand" || match.side === "reset" ? "Grand final" : match.side === "losers" ? "Losers" : "Winners";
+    const title = roundTitle(matches, match);
     lengths.set(title, bestOf(matches, match, format));
     const rounds = sides.get(side) ?? new Map();
     rounds.set(title, [...(rounds.get(title) ?? []), { id: match.id, players }]);
     sides.set(side, rounds);
   }
-  return ["Winners", "Losers", "Grand final"].flatMap((title) => {
+  return ["Bracket", "Winners", "Losers", "Grand final"].flatMap((title) => {
     const rounds = sides.get(title);
     if (!rounds) return [];
     return [{ title, rounds: [...rounds.entries()].map(([roundTitle, matches]) => ({ title: roundTitle, bestOf: lengths.get(roundTitle) ?? 1, matches })) }];

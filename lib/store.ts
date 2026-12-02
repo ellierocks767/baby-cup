@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "crypto";
 import { formatRaceTime } from "./race-time";
 import { readSeason, updateSeason } from "./season-storage";
 export { readSeason } from "./season-storage";
-import { bestOf, bracketView, clearResult, createBracket, isComplete, placements, playersIn, report, resolveSlot, type Match, type SeriesFormat } from "./elim";
+import { bestOf, bracketView, clearResult, createBracket, isComplete, placements, playersIn, report, resolveSlot, roundTitle, type Match, type SeriesFormat } from "./elim";
 import { championship, projectionSrcAliases, qualifiers, seasonEvents, standings } from "./season";
 
 export type Player = { id: string; name: string; passwordHash?: string; passwordSalt?: string; discordId?: string; discordUsername?: string; srcId?: string; srcName?: string; srcVerified?: boolean };
@@ -341,12 +341,7 @@ export async function openMatches(playerId: string) {
       const players = playersIn(record.matches, match.id);
       if (!players?.includes(playerId)) return [];
       const opponent = players.find((id) => id !== playerId)!;
-        const lastWinners = Math.max(0, ...record.matches.filter((item) => item.side === "winners").map((item) => item.round));
-        const lastLosers = Math.max(0, ...record.matches.filter((item) => item.side === "losers").map((item) => item.round));
-        const round = match.side === "grand" ? "Grand Final"
-          : match.side === "reset" ? "Grand Final Reset"
-          : match.side === "winners" ? (match.round === lastWinners ? "Winners Final" : `Winners Round ${match.round}`)
-          : match.round === lastLosers ? "Losers Final" : `Losers Round ${match.round}`;
+        const round = roundTitle(record.matches, match);
         return [{
         eventId: event.id,
         eventName: event.name,
@@ -430,7 +425,7 @@ export async function eventPreview(eventId: string, data: Database) {
   const names = new Map(candidates.map(({ id, name }) => [id, name]));
   return {
     seeds: order.map((id) => ({ id, name: names.get(id) ?? id })),
-    sides: order.length >= 2 ? bracketView(createBracket(order), names, formatOf(eventId)) : [],
+    sides: order.length >= 2 ? bracketView(createBracket(order, formatOf(eventId)), names, formatOf(eventId)) : [],
   };
 }
 
@@ -499,7 +494,7 @@ export async function generateBracket(eventId: string) {
     }
     const seeds = applySeedLocks(order, record.seedLocks);
     record.seeds = seeds;
-    record.matches = createBracket(seeds);
+    record.matches = createBracket(seeds, formatOf(eventId));
     record.registrationOpen = false;
   });
 }
@@ -518,7 +513,7 @@ export function moveSeed(eventId: string, playerId: string, direction: -1 | 1) {
     }
     [seeds[index], seeds[target]] = [seeds[target], seeds[index]];
     record.seeds = seeds;
-    record.matches = createBracket(seeds);
+    record.matches = createBracket(seeds, formatOf(eventId));
   });
 }
 

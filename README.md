@@ -1,6 +1,6 @@
 # Baby Cup
 
-A double-elimination tournament site for LEGO Star Wars: The Video Game. Four qualifiers run from January through April. The top eight are invited to the May championship. Each match is one race.
+A tournament site for LEGO Star Wars: The Video Game. Four double-elimination qualifiers run from January through April. The top eight are invited to the May championship, a single-elimination bracket where every match is best of three.
 
 The season format, points, and tiebreak are in [SEASON.md](SEASON.md). The public rules page is the category and race rules.
 
