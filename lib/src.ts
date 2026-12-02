@@ -267,37 +267,79 @@ async function srcTable() {
 const coolestto = "v81k1wrj";
 const preferredRaceSeeds = [coolestto, "jn3l56wx"]; // Ellie is next on head-to-head race results.
 const gameCubePlatforms = ["4p9z06rn", "lq60qp94"]; // GameCube (including Dolphin) and Wii backwards compatibility.
+const pcPlatform = "8gej2n93";
+// PC loads are faster. A PC Any% is about two minutes quicker than the same run on GameCube.
+export const pcLoadSeconds = 115;
 
 type ComparedRun = { key: string; time: number };
-type GameCubeRunner = { name: string; bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>; days: Set<string> };
+type GameCubeRunner = {
+  name: string;
+  bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>; // solo GameCube runs
+  // Any% stand-ins for runners without a solo GameCube Any%: solo PC first, then co-op.
+  pc: Map<string, ComparedRun>; pcRecent: Map<string, ComparedRun>;
+  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>;
+  days: Set<string>;
+};
 // Projections and seeding judge runners on what they have run lately.
-export const recentWindowDays = 365;
+export const recentWindowDays = 183;
+// A projected entrant's recent pace is within 20% of coolestto's bests.
+export const contenderPace = 1.2;
 type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
+type SrcCategory = { id: string; name: string; type: string; miscellaneous: boolean; variables: { data: { id: string; name: string; values: { values: Record<string, { label: string }> } }[] } };
+
+async function seedingCategories(game: string) {
+  const { data } = await src<{ data: SrcCategory[] }>(`/games/${game}/categories?embed=variables`, 3600);
+  // Miscellaneous boards (No OoB, Glitchless) are too thin to judge pace by.
+  const counted = new Set(data.filter((category) => category.type === "per-game" && !category.miscellaneous).map((category) => category.id));
+  const anyPercent = new Set(data.filter((category) => category.name === "Any%").map((category) => category.id));
+  const ignored = new Set<string>(); // Platform and Solo/Co-op are compared by hand, not by key.
+  const coop = new Set<string>();
+  for (const variable of data.flatMap((category) => category.variables?.data ?? [])) {
+    if (variable.name === "Platform") ignored.add(variable.id);
+    if (!variable.name.startsWith("Solo")) continue;
+    ignored.add(variable.id);
+    for (const [value, info] of Object.entries(variable.values.values)) if (/co-?op/i.test(info.label)) coop.add(`${variable.id}=${value}`);
+  }
+  return { counted, anyPercent, ignored, coop };
+}
+
+function keepFaster(runs: Map<string, ComparedRun>, key: string, time: number) {
+  if (time < (runs.get(key)?.time ?? Infinity)) runs.set(key, { key, time });
+}
 
 async function loadGameCubeRunners() {
   const runners = new Map<string, GameCubeRunner>();
   const today = new Date().toISOString().slice(0, 10);
   const since = new Date(Date.now() - recentWindowDays * 86_400_000).toISOString().slice(0, 10);
   const game = games[0].id;
-  await Promise.all(gameCubePlatforms.map(async (platform) => {
+  const { counted, anyPercent, ignored, coop } = await seedingCategories(game);
+  await Promise.all([...gameCubePlatforms, pcPlatform].map(async (platform) => {
     let offset = 0;
     while (true) {
       const query = new URLSearchParams({ game, platform, status: "verified", max: "200", offset: String(offset), embed: "players" });
       const page = await src<{ data: GameCubeRun[]; pagination: { links: { rel: string }[] } }>(`/runs?${query}`, 300);
       for (const run of page.data) {
-        const time = run.times.primary_t;
-        const profile = run.players.data[0];
-        if (run.level || run.system.platform !== platform || run.players.data.length !== 1 || !profile?.id || !profile.names || !Number.isFinite(time) || time <= 0) continue;
-        const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), days: new Set<string>() };
-        const values = Object.entries(run.values ?? {}).sort().map(([key, value]) => `${key}=${value}`).join(",");
-        const key = `${run.category}:${values}`;
-        if (time < (runner.bests.get(key)?.time ?? Infinity)) runner.bests.set(key, { key, time });
+        const raw = run.times.primary_t;
+        if (run.level || run.system.platform !== platform || !counted.has(run.category) || !Number.isFinite(raw) || raw <= 0) continue;
+        const values = Object.entries(run.values ?? {}).sort();
+        const together = run.players.data.length > 1 || values.some(([key, value]) => coop.has(`${key}=${value}`));
+        const onGameCube = platform !== pcPlatform;
+        if (!(onGameCube && !together) && !anyPercent.has(run.category)) continue;
+        const key = `${run.category}:${values.filter(([variable]) => !ignored.has(variable)).map(([variable, value]) => `${variable}=${value}`).join(",")}`;
+        const time = onGameCube ? raw : raw + pcLoadSeconds;
         const day = (run.date || run.submitted)?.slice(0, 10);
-        if (day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
-          runner.days.add(day);
-          if (day >= since && time < (runner.recent.get(key)?.time ?? Infinity)) runner.recent.set(key, { key, time });
+        const dated = day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+        for (const profile of run.players.data) {
+          if (!profile.id || !profile.names) continue;
+          const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), pc: new Map(), pcRecent: new Map(), coop: new Map(), coopRecent: new Map(), days: new Set<string>() };
+          const [all, recent] = together ? [runner.coop, runner.coopRecent] : onGameCube ? [runner.bests, runner.recent] : [runner.pc, runner.pcRecent];
+          keepFaster(all, key, time);
+          if (dated) {
+            runner.days.add(dated);
+            if (dated >= since) keepFaster(recent, key, time);
+          }
+          runners.set(profile.id, runner);
         }
-        runners.set(profile.id, runner);
       }
       if (!page.data.length || !page.pagination.links.some(({ rel }) => rel === "next")) break;
       offset += page.data.length;
@@ -330,10 +372,19 @@ export function medianRatio(reference: ComparedRun[], player: ComparedRun[]) {
   return ratios[Math.floor(ratios.length / 2)];
 }
 
+// Solo GameCube runs, with solo PC or else co-op Any% standing in where a runner has no solo GameCube Any%.
+function evidence(...tiers: Map<string, ComparedRun>[]) {
+  return [...new Map(tiers.reverse().flatMap((tier) => [...tier])).values()];
+}
+
+function recentRatio(reference: ComparedRun[], runner: GameCubeRunner | undefined) {
+  return runner ? medianRatio(reference, evidence(runner.recent, runner.pcRecent, runner.coopRecent)) : null;
+}
+
 // Recent runs when there are any, otherwise lifetime bests.
 function paceRatio(reference: ComparedRun[], runner: GameCubeRunner | undefined) {
   if (!runner) return null;
-  return medianRatio(reference, [...runner.recent.values()]) ?? medianRatio(reference, [...runner.bests.values()]);
+  return recentRatio(reference, runner) ?? medianRatio(reference, evidence(runner.bests, runner.pc, runner.coop));
 }
 
 export async function orderSeeds(players: { id: string; srcId?: string; name: string; cup: number }[]) {
@@ -404,8 +455,8 @@ export async function allTime() {
   return [...rows.values()].sort((left, right) => right.total - left.total || right.performance - left.performance || left.name.localeCompare(right.name));
 }
 
-// The likeliest entrants are the fastest runners with a verified solo GameCube
-// run in the recent window, plus anyone who has played a qualifier this season.
+// The likeliest entrants are contenders with a verified run in the recent
+// window, plus anyone who has played a qualifier this season.
 export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
@@ -424,9 +475,9 @@ export async function forecastEntrants(excludedSrcIds: Set<string>, limit: numbe
   return [...new Set([...runners.keys(), ...season.keys()])].flatMap((srcId) => {
     if (excludedSrcIds.has(srcId)) return [];
     const runner = runners.get(srcId);
-    const ratio = runner ? medianRatio(reference, [...runner.recent.values()]) : null;
+    const ratio = recentRatio(reference, runner);
     const played = season.get(srcId);
-    if (ratio === null && !played) return [];
+    if (!played && (ratio === null || ratio > contenderPace)) return [];
     return [{ srcId, name: runner?.name ?? played!.name, cup: played?.points ?? 0, ratio: ratio ?? paceRatio(reference, runner) }];
   }).sort((left, right) => (left.ratio ?? Infinity) - (right.ratio ?? Infinity) || right.cup - left.cup || left.name.localeCompare(right.name))
     .slice(0, Math.max(0, limit));

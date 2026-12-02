@@ -61,7 +61,7 @@ export default async function BracketPage() {
         <p className="section-copy">{next.window} · Bracket preview</p>
         {projection.length ? <details className="panel scoring-details" open>
           <summary>Projected seeds</summary>
-          <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then the fastest solo GameCube runners on the main LSW1 leaderboard with a verified run in the past year, ranked by those runs. The bracket below uses confirmed registrations.</p>
+          <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then runners on the main LSW1 leaderboard within 20% of the top pace on their verified runs from the past six months, ranked by those runs. Solo GameCube runs count first. Runners without one are judged on PC Any% (plus two minutes for faster loads) or co-op Any%. No OoB and Glitchless don’t count. The bracket below uses confirmed registrations.</p>
           <ol className="projected-seeds">{projection.map((seed) => (
             <li key={seed.id}>{seed.name} <span className="section-copy">· {seed.registered ? "Registered" : "Not registered"}</span></li>
           ))}</ol>
