@@ -276,11 +276,11 @@ type GameCubeRunner = {
   name: string;
   // Solo runs: every main GameCube board, plus PC Any% with its load time added back.
   bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>;
-  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>; // co-op Any%
+  coop: Map<string, ComparedRun>; coopRecent: Map<string, ComparedRun>; // co-op Any% as player 1
   days: Set<string>;
 };
 // Projections and seeding judge runners on what they have run lately.
-export const recentWindowDays = 183;
+export const recentWindowDays = 548; // About 18 months.
 // A projected entrant's recent pace is within 20% of coolestto's bests.
 export const contenderPace = 1.2;
 type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
@@ -328,7 +328,8 @@ async function loadGameCubeRunners() {
         const time = onGameCube ? raw : raw + pcLoadSeconds;
         const day = (run.date || run.submitted)?.slice(0, 10);
         const dated = day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
-        for (const profile of run.players.data) {
+        // In co-op, player 2 gets carried, so only the first-listed runner (player 1) takes the time.
+        for (const profile of together ? run.players.data.slice(0, 1) : run.players.data) {
           if (!profile.id || !profile.names) continue;
           const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), coop: new Map(), coopRecent: new Map(), days: new Set<string>() };
           const [all, recent] = together ? [runner.coop, runner.coopRecent] : [runner.bests, runner.recent];
@@ -460,7 +461,8 @@ export async function allTime() {
 }
 
 // The likeliest entrants are contenders with a verified run in the recent
-// window, plus anyone who has played a qualifier this season.
+// window, past Baby Cup entrants on their lifetime pace, and anyone who has
+// played a qualifier this season.
 export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
@@ -476,10 +478,11 @@ export async function forecastEntrants(excludedSrcIds: Set<string>, limit: numbe
       season.set(player.srcId, entry);
     }
   }
+  const entered = new Set(archivedBabyCups.flatMap((event) => event.results.map((result) => result.srcId)));
   return [...new Set([...runners.keys(), ...season.keys()])].flatMap((srcId) => {
     if (excludedSrcIds.has(srcId)) return [];
     const runner = runners.get(srcId);
-    const ratio = recentRatio(reference, runner);
+    const ratio = entered.has(srcId) ? paceRatio(reference, runner) : recentRatio(reference, runner);
     const played = season.get(srcId);
     if (!played && (ratio === null || ratio > contenderPace)) return [];
     return [{ srcId, name: runner?.name ?? played!.name, cup: played?.points ?? 0, ratio: ratio ?? paceRatio(reference, runner) }];
