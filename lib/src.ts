@@ -269,12 +269,15 @@ const preferredRaceSeeds = [coolestto, "jn3l56wx"]; // Ellie is next on head-to-
 const gameCubePlatforms = ["4p9z06rn", "lq60qp94"]; // GameCube (including Dolphin) and Wii backwards compatibility.
 
 type ComparedRun = { key: string; time: number };
-type GameCubeRunner = { name: string; bests: Map<string, ComparedRun>; days: Set<string> };
+type GameCubeRunner = { name: string; bests: Map<string, ComparedRun>; recent: Map<string, ComparedRun>; days: Set<string> };
+// Projections and seeding judge runners on what they have run lately.
+export const recentWindowDays = 365;
 type GameCubeRun = HistoryRun & { values: Record<string, string>; system: { platform: string | null }; times: { primary_t: number } };
 
 async function loadGameCubeRunners() {
   const runners = new Map<string, GameCubeRunner>();
   const today = new Date().toISOString().slice(0, 10);
+  const since = new Date(Date.now() - recentWindowDays * 86_400_000).toISOString().slice(0, 10);
   const game = games[0].id;
   await Promise.all(gameCubePlatforms.map(async (platform) => {
     let offset = 0;
@@ -285,12 +288,15 @@ async function loadGameCubeRunners() {
         const time = run.times.primary_t;
         const profile = run.players.data[0];
         if (run.level || run.system.platform !== platform || run.players.data.length !== 1 || !profile?.id || !profile.names || !Number.isFinite(time) || time <= 0) continue;
-        const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), days: new Set<string>() };
+        const runner = runners.get(profile.id) ?? { name: profile.names.international, bests: new Map(), recent: new Map(), days: new Set<string>() };
         const values = Object.entries(run.values ?? {}).sort().map(([key, value]) => `${key}=${value}`).join(",");
         const key = `${run.category}:${values}`;
         if (time < (runner.bests.get(key)?.time ?? Infinity)) runner.bests.set(key, { key, time });
         const day = (run.date || run.submitted)?.slice(0, 10);
-        if (day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day)) runner.days.add(day);
+        if (day && day <= today && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+          runner.days.add(day);
+          if (day >= since && time < (runner.recent.get(key)?.time ?? Infinity)) runner.recent.set(key, { key, time });
+        }
         runners.set(profile.id, runner);
       }
       if (!page.data.length || !page.pagination.links.some(({ rel }) => rel === "next")) break;
@@ -324,14 +330,20 @@ export function medianRatio(reference: ComparedRun[], player: ComparedRun[]) {
   return ratios[Math.floor(ratios.length / 2)];
 }
 
+// Recent runs when there are any, otherwise lifetime bests.
+function paceRatio(reference: ComparedRun[], runner: GameCubeRunner | undefined) {
+  if (!runner) return null;
+  return medianRatio(reference, [...runner.recent.values()]) ?? medianRatio(reference, [...runner.bests.values()]);
+}
+
 export async function orderSeeds(players: { id: string; srcId?: string; name: string; cup: number }[]) {
   const runners = players.some(({ srcId }) => srcId && !preferredRaceSeeds.includes(srcId))
     ? await gameCubeRunners() : new Map<string, GameCubeRunner>();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
   const ranked = players.map((player) => {
     const preferred = preferredRaceSeeds.indexOf(player.srcId ?? "");
-    const bests = player.srcId ? runners.get(player.srcId)?.bests : undefined;
-    return { ...player, priority: preferred < 0 ? Infinity : preferred, ratio: bests ? medianRatio(reference, [...bests.values()]) : null };
+    const runner = player.srcId ? runners.get(player.srcId) : undefined;
+    return { ...player, priority: preferred < 0 ? Infinity : preferred, ratio: paceRatio(reference, runner) };
   });
   ranked.sort((left, right) => {
     if (left.priority !== right.priority) return left.priority - right.priority;
@@ -392,40 +404,30 @@ export async function allTime() {
   return [...rows.values()].sort((left, right) => right.total - left.total || right.performance - left.performance || left.name.localeCompare(right.name));
 }
 
+// The likeliest entrants are the fastest runners with a verified solo GameCube
+// run in the recent window, plus anyone who has played a qualifier this season.
 export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
-  const year = new Date().getUTCFullYear();
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
-  const history = new Map<string, { name: string; cups: number; points: number }>();
-  function credit(srcId: string, name: string, placement: number) {
-    const runner = history.get(srcId) ?? { name, cups: 0, points: 0 };
-    runner.cups++;
-    runner.points += placementPoints(placement);
-    history.set(srcId, runner);
-  }
-  for (const event of archivedBabyCups) {
-    for (const result of event.results) credit(result.srcId, result.name, result.placement);
-  }
+  const season = new Map<string, { name: string; points: number }>();
   const data = await readSeason();
   const players = new Map(data.players.map((player) => [player.id, player]));
   for (const event of seasonEvents) {
     for (const result of completedEventResults(data, event.id)) {
       const player = players.get(result.id);
-      if (player?.srcId) credit(player.srcId, player.srcName || player.name, result.placement);
+      if (!player?.srcId) continue;
+      const entry = season.get(player.srcId) ?? { name: player.srcName || player.name, points: 0 };
+      entry.points += placementPoints(result.placement);
+      season.set(player.srcId, entry);
     }
   }
-  return [...new Set([...runners.keys(), ...history.keys()])].flatMap((srcId) => {
+  return [...new Set([...runners.keys(), ...season.keys()])].flatMap((srcId) => {
     if (excludedSrcIds.has(srcId)) return [];
     const runner = runners.get(srcId);
-    const past = history.get(srcId);
-    const recentDays = [...(runner?.days ?? [])].reduce((days, day) =>
-      days + (day.startsWith(`${year}-`) ? 1 : day.startsWith(`${year - 1}-`) ? 0.5 : 0), 0);
-    const ratio = runner ? medianRatio(reference, [...runner.bests.values()]) : null;
-    const lastYear = Math.max(0, ...[...(runner?.days ?? [])].map((day) => Number(day.slice(0, 4))));
-    if (!past && (lastYear < year - 2 || ratio === null)) return [];
-    const performance = ratio ? 500 / Math.max(1, ratio) ** 3 : 0;
-    const recency = lastYear === year ? 100 : lastYear === year - 1 ? 50 : 0;
-    const score = performance + recency + Math.min(recentDays, 24) * 12 + Math.min(past?.cups ?? 0, 3) * 150;
-    return [{ srcId, name: runner?.name ?? past!.name, cup: past?.points ?? 0, score }];
-  }).sort((left, right) => right.score - left.score || left.name.localeCompare(right.name)).slice(0, Math.max(0, limit));
+    const ratio = runner ? medianRatio(reference, [...runner.recent.values()]) : null;
+    const played = season.get(srcId);
+    if (ratio === null && !played) return [];
+    return [{ srcId, name: runner?.name ?? played!.name, cup: played?.points ?? 0, ratio: ratio ?? paceRatio(reference, runner) }];
+  }).sort((left, right) => (left.ratio ?? Infinity) - (right.ratio ?? Infinity) || right.cup - left.cup || left.name.localeCompare(right.name))
+    .slice(0, Math.max(0, limit));
 }
