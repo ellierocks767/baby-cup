@@ -6,7 +6,7 @@ import { currentEvent, eventPreview, eventState, projectedFieldSize, projectedSe
 
 export const metadata: Metadata = {
   title: "Bracket | Baby Cup",
-  description: "The current Baby Cup double-elimination bracket. Most matches are one run, and the finals are best of three.",
+  description: "The current Baby Cup bracket. Qualifier matches are one run with best-of-three finals, and every championship match is best of three.",
 };
 
 export const dynamic = "force-dynamic";

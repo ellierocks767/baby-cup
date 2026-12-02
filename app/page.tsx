@@ -22,7 +22,7 @@ export default async function Home() {
           <img className="hero-cup" src="/lsw/baby-bottle-blue.svg" alt="" width={48} height={48} />
           <img className="hero-wordmark" src="/lsw/baby-cup-wordmark.webp" alt="Baby Cup" width={244} height={60} />
         </h1>
-        <p className="intro">Four qualifiers. A May championship. One run per match, best of three in the finals.</p>
+        <p className="intro">Four qualifiers. A best-of-three May championship. One run per qualifier match, best of three in the finals.</p>
         <Link className="action-link" href="/schedule">See the schedule</Link>
       </div>
     </section>
