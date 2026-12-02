@@ -157,8 +157,9 @@ main > .section-copy { max-width: 65ch; }
 .brand-wordmark, .hero-wordmark { display: block; height: auto; }
 .brand-wordmark { width: 112px; }
 .hero-title { display: flex; align-items: center; gap: clamp(6px, 1.2vw, 12px); }
-.hero-wordmark { width: min(100% - 104px, 325px); }
-.hero-cup { width: clamp(52px, 9vw, 92px); height: auto; flex: none; filter: drop-shadow(0 0 14px #448fff55); }
+/* The lockup stays left of the art's fade, so it scales with the viewport. */
+.hero-wordmark { width: min(100% - 74px, clamp(215px, 26vw + 8px, 300px)); }
+.hero-cup { width: clamp(52px, 6vw, 64px); height: auto; flex: none; filter: drop-shadow(0 0 14px #448fff55); }
 nav a, nav .text-button { padding-block: 12px; }
 nav a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -2px var(--blue); }
 nav .text-button { color: var(--blue); }
@@ -257,9 +258,11 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
   .events { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event.final { grid-column: 1 / -1; min-height: 0; }
 }
-@media (max-width: 850px) {
+@media (max-width: 1100px) {
   .hero-art { right: -42px; mask-image: linear-gradient(to right, transparent 10%, #000 56%); }
-  .hero-wordmark { width: min(100% - 90px, 265px); }
+}
+@media (max-width: 850px) {
+  .hero-art { right: -72px; mask-image: linear-gradient(to right, transparent 18%, #000 62%); }
   .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rules-matches, .rules-season { grid-column: 1 / -1; }
 }
@@ -273,6 +276,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
     margin-top: 14px;
     padding-top: clamp(110px, 38vw, 220px);
   }
+  .hero-cup { width: clamp(52px, 9vw, 92px); }
   .hero-art {
     inset: 0 0 auto;
     mask-image: linear-gradient(to bottom, #000 25%, #0008 55%, transparent 83%);
