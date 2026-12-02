@@ -434,6 +434,9 @@ export async function eventPreview(eventId: string, data: Database) {
   };
 }
 
+// Registered runners, topped up to a full field with the likeliest entrants.
+export const projectedFieldSize = 16;
+
 export async function projectedSeeds(eventId: string, data: Database) {
   const record = recordOf(data, eventId);
   if (record.matches.length) return [];
@@ -452,7 +455,7 @@ export async function projectedSeeds(eventId: string, data: Database) {
     return srcId ? [srcId] : [];
   }));
   const { forecastEntrants } = await import("./src");
-  const forecast = await forecastEntrants(excluded);
+  const forecast = await forecastEntrants(excluded, projectedFieldSize - registered.length);
   const field = [...registered, ...forecast.map(({ srcId, name, cup }) => ({
     id: `forecast:${srcId}`, srcId, name, cup, registered: false,
   }))];

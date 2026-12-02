@@ -223,37 +223,45 @@ function remember(saved: Cache) {
   } catch { /* Vercel cannot persist files on the server. */ }
 }
 
+const fresh = (cache: Cache) => Date.now() - cache.fetchedAt < maxAge;
+
 function readCache(): Cache | null {
-  if (memory && Date.now() - memory.fetchedAt < maxAge) return memory;
+  if (memory && fresh(memory)) return memory;
   try {
-    memory = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as Cache;
-    return memory;
-  } catch {
-    return null;
-  }
+    const saved = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as Cache;
+    if (!memory || saved.fetchedAt > memory.fetchedAt) memory = saved;
+  } catch { /* Fall back to memory or shared storage. */ }
+  return memory;
+}
+
+// Keep a background rebuild alive after the response on Vercel. Outside a request, let it run.
+async function inBackground(work: Promise<unknown>) {
+  work.catch(() => {});
+  try {
+    const { after } = await import("next/server");
+    after(() => work.catch(() => {}));
+  } catch { /* Not inside a request. */ }
 }
 
 let pending: Promise<Cache> | null = null;
 
+// Serve the last table, even a stale one, and refresh it in the background.
+// Only a deployment with no saved table at all waits for Speedrun.com.
 async function srcTable() {
-  const cached = readCache();
-  if (cached && Date.now() - cached.fetchedAt < maxAge) return cached;
+  let cached = readCache();
+  if (cached && fresh(cached)) return cached;
   try {
     const shared = await readSharedValue("src-performance-v6");
-    if (shared) {
-      const parsed = JSON.parse(shared) as Cache;
-      if (parsed?.fetchedAt && Date.now() - parsed.fetchedAt < maxAge && Array.isArray(parsed.rows)) {
-        memory = parsed;
-        return parsed;
-      }
+    const parsed = shared ? JSON.parse(shared) as Cache : null;
+    if (parsed?.fetchedAt && Array.isArray(parsed.rows) && (!cached || parsed.fetchedAt > cached.fetchedAt)) {
+      memory = cached = parsed;
     }
   } catch { /* Rebuild from Speedrun.com when shared storage is down. */ }
+  if (cached && fresh(cached)) return cached;
   pending ??= rebuild().finally(() => { pending = null; });
-  if (cached) {
-    pending.catch(() => {});
-    return cached;
-  }
-  return pending;
+  if (!cached) return pending;
+  await inBackground(pending);
+  return cached;
 }
 
 const coolestto = "v81k1wrj";
@@ -384,7 +392,7 @@ export async function allTime() {
   return [...rows.values()].sort((left, right) => right.total - left.total || right.performance - left.performance || left.name.localeCompare(right.name));
 }
 
-export async function forecastEntrants(excludedSrcIds: Set<string>) {
+export async function forecastEntrants(excludedSrcIds: Set<string>, limit: number) {
   const year = new Date().getUTCFullYear();
   const runners = await gameCubeRunners();
   const reference = [...(runners.get(coolestto)?.bests.values() ?? [])];
@@ -413,9 +421,11 @@ export async function forecastEntrants(excludedSrcIds: Set<string>) {
     const recentDays = [...(runner?.days ?? [])].reduce((days, day) =>
       days + (day.startsWith(`${year}-`) ? 1 : day.startsWith(`${year - 1}-`) ? 0.5 : 0), 0);
     const ratio = runner ? medianRatio(reference, [...runner.bests.values()]) : null;
-    if (!past && (recentDays < 2 || ratio === null)) return [];
+    const lastYear = Math.max(0, ...[...(runner?.days ?? [])].map((day) => Number(day.slice(0, 4))));
+    if (!past && (lastYear < year - 2 || ratio === null)) return [];
     const performance = ratio ? 500 / Math.max(1, ratio) ** 3 : 0;
-    const score = performance + Math.min(recentDays, 24) * 12 + Math.min(past?.cups ?? 0, 3) * 150;
+    const recency = lastYear === year ? 100 : lastYear === year - 1 ? 50 : 0;
+    const score = performance + recency + Math.min(recentDays, 24) * 12 + Math.min(past?.cups ?? 0, 3) * 150;
     return [{ srcId, name: runner?.name ?? past!.name, cup: past?.points ?? 0, score }];
-  }).sort((left, right) => right.score - left.score || left.name.localeCompare(right.name)).slice(0, 8);
+  }).sort((left, right) => right.score - left.score || left.name.localeCompare(right.name)).slice(0, Math.max(0, limit));
 }
