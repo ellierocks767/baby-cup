@@ -44,10 +44,10 @@ export default function RulesPage() {
           <h2>Matches</h2>
           <ul>
             <li>Every tournament is a double-elimination bracket on this site, qualifiers and the championship alike.</li>
-            <li>Most matches are one run. In the qualifiers, the grand final is best of three. In the championship, the winners final, losers final, and grand final are best of three. A grand-final reset uses the same format as the grand final.</li>
+            <li>Most matches are one run. In the qualifiers, the grand final is best of three. In the championship, the winners final, losers final, and grand final are best of three. A grand-final reset is one run.</li>
             <li>Ready up in the race room. Both clocks start together. Select Finish to stop your clock, then review and confirm your time. The bracket advances once both finish times are confirmed. The faster run wins, and equal times require a replay. In a best-of-three match, the first player to win two runs wins the match, and both players ready up again between runs. You can forfeit the run once your opponent has finished faster than your current time.</li>
             <li>One loss drops you to the losers bracket. A second loss eliminates you. You keep playing until then, so a tournament is several matches. Your next match waits until you are done with the previous one.</li>
-            <li>In the grand final, a loss for the player from the losers bracket ends the tournament. A loss for the undefeated player means both players have one loss, so they play one more match in the same format.</li>
+            <li>In the grand final, a loss for the player from the losers bracket ends the tournament. A loss for the undefeated player means both players have one loss, so they play one more run to decide it.</li>
             <li>Players eliminated in the same round share that place. Season points are based on final placement.</li>
             <li>Missing your match forfeits it. A setup failure before New Game can be restarted once, if the organizer agrees. After New Game, that run counts.</li>
             <li>Breaking a category rule loses the match. A disqualification from the tournament scores 0 and is ignored when placements are compared.</li>

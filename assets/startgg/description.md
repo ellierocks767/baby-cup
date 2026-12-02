@@ -1,6 +1,6 @@
 Welcome to Baby Cup, a tournament series for LEGO Star Wars: The Video Game.
 
-Qualifier 1 is one double-elimination bracket. Every match is one NoCut + NoShips run, and the faster time wins. The grand final is best of three. One loss drops you to the losers bracket. A second loss eliminates you. If the undefeated player loses the grand final, you play that match once more.
+Qualifier 1 is one double-elimination bracket. Every match is one NoCut + NoShips run, and the faster time wins. The grand final is best of three. One loss drops you to the losers bracket. A second loss eliminates you. If the undefeated player loses the grand final, one more run decides it.
 
 Your final placement scores season points. The best three qualifiers count, and the top eight are invited to the May championship.
 

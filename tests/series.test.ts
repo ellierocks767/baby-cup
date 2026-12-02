@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { bestOf, createBracket } from "../lib/elim";
+import { bestOf, createBracket, report } from "../lib/elim";
 
 test("qualifiers play best of three only in the grand final", () => {
   const matches = createBracket(["a", "b", "c", "d", "e", "f", "g", "h"]);
@@ -12,6 +12,15 @@ test("qualifiers play best of three only in the grand final", () => {
   assert.equal(length("w-3-0"), 1);
   assert.equal(length("l-4-0"), 1);
   assert.equal(length("grand"), 3);
+});
+
+test("a grand-final reset is one run in every event", () => {
+  let matches = createBracket(["ada", "bea"]);
+  matches = report(matches, "w-1-0", "ada", {});
+  matches = report(matches, "grand", "bea", {});
+  const reset = matches.find((match) => match.id === "reset")!;
+  assert.equal(bestOf(matches, reset, "qualifier"), 1);
+  assert.equal(bestOf(matches, reset, "championship"), 1);
 });
 
 test("the championship plays best of three in the winners, losers, and grand finals", () => {
