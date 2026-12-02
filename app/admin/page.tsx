@@ -125,7 +125,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <h3>{side.title}</h3>
                 {side.rounds.map((round) => (
                   <div key={round.title}>
-                    <h4>{round.title}</h4>
+                    <h4>{round.title}{round.bestOf > 1 ? ` · Best of ${round.bestOf}` : ""}</h4>
                     {round.matches.filter((match) => state.reported.includes(match.id)).map((match) => (
                       <form className="admin-row" action={undo} key={match.id}>
                         <input type="hidden" name="eventId" value={event.id} />

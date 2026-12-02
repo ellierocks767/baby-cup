@@ -11,6 +11,9 @@ type Snapshot = {
   tied: boolean;
   winnerId: string | null;
   scores: Record<string, string>;
+  bestOf: number;
+  games: { winnerId: string; scores: Record<string, string> }[];
+  wins: Record<string, number>;
 };
 
 function format(ms: number) {
@@ -76,6 +79,14 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
         <p className={`time ${timeClass}`}>{display}</p>
         <footer>{countdown != null ? "Get ready" : state.winnerId ? "Race over" : canConfirm ? "Confirm your time" : you?.result ? "Waiting for opponent" : racing ? "Running" : "Not started"}</footer>
       </div>
+      {state.bestOf > 1 ? (
+        <div className="panel series">
+          <p>Best of {state.bestOf} · {state.winnerId ? "Series over" : `Run ${state.games.length + 1}`} · {state.players.map((player) => `${player.name} ${state.wins[player.id] ?? 0}`).join(" – ")}</p>
+          {state.games.length ? <ol>{state.games.map((game, index) => (
+            <li key={index}>{state.players.map((player) => `${player.name} ${game.scores[player.id] || "–"}`).join(" · ")} · {state.players.find((player) => player.id === game.winnerId)?.name} won</li>
+          ))}</ol> : null}
+        </div>
+      ) : null}
       {state.tied ? <p className="panel live">Those times matched. Ready up and race again.</p> : null}
       {error ? <p className="panel live" role="alert">{error}</p> : null}
       <ul className="entrant-list stack">
@@ -104,7 +115,7 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
           {!you.result ? <button className="ghost" onClick={() => act("forfeit")}>Forfeit</button> : null}
         </div>
       ) : null}
-      {state.winnerId ? <p className="section-copy">{state.players.find((player) => player.id === state.winnerId)?.name} won.</p> : null}
+      {state.winnerId ? <p className="section-copy">{state.players.find((player) => player.id === state.winnerId)?.name} won{state.bestOf > 1 ? ` the series ${Math.max(...Object.values(state.wins))}–${Math.min(...Object.values(state.wins))}` : ""}.</p> : null}
     </div>
   );
 }
