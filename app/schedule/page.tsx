@@ -16,7 +16,7 @@ export default function SchedulePage() {
     <main className="wrap section schedule-page">
       <h1>Schedule</h1>
       <p className="section-copy">
-        We’re aiming to seed each bracket on the first Friday of the month. Once your matchup is posted, arrange a time that works for both runners.
+        Seeding dates are tentative. Once the bracket is posted, arrange a race time with your opponent.
       </p>
 
       <section className="section" aria-labelledby="pilot-schedule">
@@ -26,11 +26,8 @@ export default function SchedulePage() {
             const final = event.id === championship.id;
             return (
               <li className={final ? "schedule-event schedule-final" : "schedule-event"} key={event.id}>
-                <div>
-                  <span className="schedule-date-label">Tentative seeding</span>
-                  <time dateTime={event.seedDate}>{dateLabel.format(new Date(event.seedDate))}</time>
-                </div>
                 <h3>{event.name}</h3>
+                <time dateTime={event.seedDate}>{dateLabel.format(new Date(event.seedDate))}</time>
                 {final ? <img src="/lsw/sippy-cup.svg" alt="" width={42} height={42} /> : null}
               </li>
             );

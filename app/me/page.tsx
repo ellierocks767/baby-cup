@@ -50,7 +50,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         </section>
         <section className="panel admin-event">
           <h2>Registration</h2>
-          {!verified ? <p className="section-copy">A verified Speedrun.com profile is required to register so we can use your runs to seed you.</p> : null}
+          {!verified ? <p className="section-copy">Verify your Speedrun.com profile to register. Your runs help determine your seed.</p> : null}
           <ul className="entrant-list stack">
             {events.map((event) => (
               <li key={event.id}>
@@ -70,7 +70,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               <span>{match.eventName} · {match.round}{match.bestOf > 1 ? ` (best of ${match.bestOf})` : ""}: you vs {match.opponent}</span>
               <Link href={`/race/${match.eventId}/${match.matchId}`}>Enter race room</Link>
             </li>
-          ))}</ul> : <p className="section-copy">No matches are waiting on you.</p>}
+          ))}</ul> : <p className="section-copy">No matches ready.</p>}
         </section>
       </div>
     </main>

@@ -87,7 +87,7 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
           ))}</ol> : null}
         </div>
       ) : null}
-      {state.tied ? <p className="panel live">Those times matched. Ready up and race again.</p> : null}
+      {state.tied ? <p className="panel live">Tie. Select Ready to replay the run.</p> : null}
       {error ? <p className="panel live" role="alert">{error}</p> : null}
       <ul className="entrant-list stack">
         {state.players.map((player) => (
@@ -104,7 +104,7 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
         }}>
           <label htmlFor="finish-time">Final time</label>
           <input id="finish-time" name="time" type="text" defaultValue={format(you.result.ms)} required aria-describedby="finish-format" />
-          <small id="finish-format">Format m:ss.mmm. Adjust the time if needed, then confirm.</small>
+          <small id="finish-format">Use m:ss.mmm. Edit the time if needed.</small>
           <button>Confirm time</button>
         </form>
       ) : null}

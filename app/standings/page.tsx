@@ -42,16 +42,19 @@ export default async function StandingsPage({ searchParams }: {
     <main className="wrap section standings-page">
       <h1>Standings</h1>
       <p className="section-copy">Your best {countedResults} qualifier finishes count. The top {finalSlots} are invited to the May championship.</p>
-      <ol className="score-key">
-        {scoring.map(({ label, points }, index) => (
-          <li key={label}>
-            {podium[index] ? <img src={`/lsw/${podium[index]}.png`} alt="" width={16} height={16} /> : null}
-            <span>{label}</span>
-            <strong>{points}</strong>
-          </li>
-        ))}
-        <li><span>17th+</span><strong>0</strong></li>
-      </ol>
+      <details className="panel scoring-details">
+        <summary>Qualifier points by placement</summary>
+        <ol className="score-key">
+          {scoring.map(({ label, points }, index) => (
+            <li key={label}>
+              {podium[index] ? <img src={`/lsw/${podium[index]}.png`} alt="" width={16} height={16} /> : null}
+              <span>{label}</span>
+              <strong>{points}</strong>
+            </li>
+          ))}
+          <li><span>17th+</span><strong>0</strong></li>
+        </ol>
+      </details>
       {rows.length ? (
         <ol className="board">
           {rows.flatMap((row, index) => {
@@ -68,8 +71,8 @@ export default async function StandingsPage({ searchParams }: {
             return index === cutoffIndex ? [<li key="cutoff" className="cutoff-row">Below the cutoff</li>, player] : [player];
           })}
         </ol>
-      ) : <p className="panel live">Points show up here after a qualifier finishes.</p>}
-      {tiedAtCutoff <= finalSlots ? <p className="table-note">If this tie holds through the last qualifier, those players race for the remaining championship spots.</p> : null}
+      ) : <p className="panel live">No completed qualifiers.</p>}
+      {tiedAtCutoff <= finalSlots ? <p className="table-note">If the cutoff tie holds after the last qualifier, the tied players race for the remaining championship spots.</p> : null}
       <section className="career" id="all-time">
         <h2>All-time</h2>
         <details className="panel scoring-details">
@@ -81,7 +84,7 @@ export default async function StandingsPage({ searchParams }: {
             <li>Boards need at least four distinct runners or teams. Older personal bests still count. Category Extensions and individual levels are excluded.</li>
             <li>Earn {participationPoints.solo} extra points per solo category or {participationPoints.coop} for a co-op-only category.</li>
             <li>Verified full-game runs on any platform, including co-op, earn {activityPoints.year} points per active calendar year and {activityPoints.quarter} per active quarter. Distinct run days add a bonus that approaches {activityPoints.runDayBonus} points per quarter, with each extra day worth less. Each year’s activity is worth half as much after {activityPoints.halfLifeYears} calendar years.</li>
-            <li>Each official Baby Cup placement earns {cupScoring.entry} points, plus {cupScoring.placementPercent}% of the placement bonus in the table above, rounded per event. Archived start.gg events count too.</li>
+            <li>Each official Baby Cup placement earns {cupScoring.entry} points, plus {cupScoring.placementPercent}% of the qualifier points for that placement, rounded per event. Archived start.gg events count too.</li>
           </ul>
         </details>
         <Suspense fallback={<ViewTransition exit="reveal-out" default="none"><p className="panel live loading-note">Loading all-time standings…</p></ViewTransition>}>

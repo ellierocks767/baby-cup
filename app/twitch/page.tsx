@@ -18,7 +18,7 @@ export default async function TwitchPage() {
         LEGO Star Wars: The Video Game speedruns tracked by <a href="https://therun.gg">TheRun.gg</a>.
       </p>
       {feed.state === "unavailable" ? (
-        <p className="panel live stream-state">TheRun.gg’s live feed is temporarily unavailable.</p>
+        <p className="panel live">TheRun.gg is unavailable. Try again later.</p>
       ) : feed.streams.length ? (
         <ul className="stream-list">
           {feed.streams.map(({ login, user, category }) => (
@@ -31,7 +31,7 @@ export default async function TwitchPage() {
           ))}
         </ul>
       ) : (
-        <p className="panel live stream-state stream-empty"><img src="/lsw/sippy-cup-blue.svg" alt="" width={36} height={36} />No tracked runs are live right now.</p>
+        <p className="panel live">No tracked runs are live.</p>
       )}
     </main>
   );

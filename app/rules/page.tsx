@@ -43,12 +43,12 @@ export default function RulesPage() {
         <section className="panel rules-matches">
           <h2>Matches</h2>
           <ul>
-            <li>Every tournament is a bracket on this site. Qualifiers are double elimination. The championship is single elimination.</li>
+            <li>Qualifiers are double elimination. The championship is single elimination.</li>
             <li>Qualifier matches are one run, except the winners final, losers final, and grand final, which are best of three. A grand-final reset is one run. Every championship match is best of three.</li>
-            <li>Ready up in the race room. Both clocks start together. Select Finish to stop your clock, then review and confirm your time. The bracket advances once both finish times are confirmed. The faster run wins, and equal times require a replay. In a best-of-three match, the first player to win two runs wins the match, and both players ready up again between runs. You can forfeit the run once your opponent has finished faster than your current time.</li>
-            <li>In a qualifier, one loss drops you to the losers bracket. A second loss eliminates you. You keep playing until then, so a tournament is several matches. Your next match waits until you are done with the previous one.</li>
+            <li>When both players select Ready in the race room, a countdown starts. Both clocks start together. Select Finish to stop your clock, then review and confirm your time. The faster confirmed time wins the run. Replay tied runs.</li>
+            <li>In best of three, the first player to win two runs takes the match. Select Ready again between runs. You can forfeit a run once your opponent has finished and your clock passes their time.</li>
+            <li>In a qualifier, your first match loss sends you to the losers bracket. Your second eliminates you.</li>
             <li>In the qualifier grand final, a loss for the player from the losers bracket ends the tournament. A loss for the undefeated player means both players have one loss, so they play one more run to decide it.</li>
-            <li>In the championship, one series loss eliminates you. The winner of the final is the Baby Cup champion.</li>
             <li>Players eliminated in the same round share that place. Season points are based on final placement.</li>
             <li>Missing your match forfeits it. A setup failure before New Game can be restarted once, if the organizer agrees. After New Game, that run counts.</li>
             <li>Breaking a category rule loses the match. A disqualification from the tournament scores 0 and is ignored when placements are compared.</li>
