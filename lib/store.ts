@@ -425,7 +425,7 @@ export async function eventPreview(eventId: string, data: Database) {
   const names = new Map(candidates.map(({ id, name }) => [id, name]));
   return {
     seeds: order.map((id) => ({ id, name: names.get(id) ?? id })),
-    sides: order.length >= 2 ? bracketView(createBracket(order, formatOf(eventId)), names, formatOf(eventId)) : [],
+    sides: order.length >= 2 ? bracketView(createBracket(order, formatOf(eventId)), names, formatOf(eventId), order) : [],
   };
 }
 
@@ -591,7 +591,7 @@ export function eventState(eventId: string, data: Database) {
   return {
     entrants: (record?.entrants ?? []).map((entrant) => ({ ...entrant, name: names.get(entrant.playerId) ?? entrant.playerId })),
     matches,
-    sides: matches.length ? bracketView(matches, names, formatOf(eventId)) : [],
+    sides: matches.length ? bracketView(matches, names, formatOf(eventId), record?.seeds) : [],
     complete: isComplete(matches),
     registrationOpen: Boolean(record?.registrationOpen) && !matches.length,
     next: eventId === nextUnstarted(data),

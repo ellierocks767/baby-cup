@@ -43,3 +43,18 @@ test("race times parse and format as minutes, seconds, and milliseconds", () => 
   assert.equal(parseTime("1:02:03.4"), 3_723_400);
   assert.equal(parseTime("nope"), null);
 });
+
+test("the bracket view keeps byes as empty slots and links each match to its feeders", async () => {
+  const { bracketView } = await import("../lib/elim");
+  const ids = ["a", "b", "c", "d", "e"];
+  const sides = bracketView(createBracket(ids), new Map(), "qualifier", ids);
+  assert.deepEqual(sides.map((side) => side.title), ["Winners", "Losers"]);
+  const [first, second] = sides[0].rounds;
+  assert.equal(first.link, "none");
+  assert.equal(first.matches.length, 4);
+  assert.equal(first.matches.filter((match) => match.hidden).length, 3);
+  assert.equal(second.link, "pair");
+  assert.deepEqual(second.matches[0].feeders, [false, true]);
+  assert.equal(second.matches[0].players[0].seed, 1);
+  assert.deepEqual(sides[0].rounds.slice(-1).map((round) => [round.title, round.link]), [["Grand Final", "straight"]]);
+});

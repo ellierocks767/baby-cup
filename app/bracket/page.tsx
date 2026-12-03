@@ -14,26 +14,43 @@ export const maxDuration = 60;
 
 function BracketSides({ sides }: { sides: ReturnType<typeof eventState>["sides"] }) {
   return sides.map((side) => (
-    <div className="bracket-side" key={side.title}>
-      <h3>{side.title}</h3>
-      <div className="rounds">
-        {side.rounds.map((round) => (
-          <div className="round" key={round.title}>
-            <h4>{round.title}{round.bestOf > 1 ? ` · Best of ${round.bestOf}` : ""}</h4>
-            {round.matches.map((match) => (
-              <div className={match.players.some((player) => player.winner) ? "match complete" : "match"} key={match.id}>
-                {match.players.map((player, index) => (
-                  <p className={player.winner ? "match-player winner" : "match-player"} key={`${match.id}-${index}`}>
-                    <span>{player.name}</span>
-                    {player.score ? <span className="score">{player.score}</span> : null}
-                  </p>
-                ))}
+    <section className="bracket-tree" key={side.title} aria-label={side.title}>
+      {sides.length > 1 ? <h3>{side.title}</h3> : null}
+      <div className="bracket-scroll">
+        <div className="bracket-grid">
+          {side.rounds.map((round) => (
+            <div className={`bracket-col link-${round.link}`} key={round.title}>
+              <h4 className="bracket-col-title">
+                <span>{round.title}</span>
+                {round.bestOf > 1 ? <span className="bracket-bo">Bo{round.bestOf}</span> : null}
+              </h4>
+              <div className="bracket-col-body">
+                {round.matches.map((match) => {
+                  const [top, bottom] = match.feeders ?? [false, false];
+                  const feed = top && bottom ? "feed-both" : top ? "feed-top" : bottom ? "feed-bottom" : "";
+                  const done = match.players.some((player) => player.winner);
+                  return (
+                    <div className={`bracket-slot ${feed}`} key={match.id}>
+                      {match.hidden ? null : (
+                        <div className={done ? "bracket-match complete" : "bracket-match"}>
+                          {match.players.map((player, index) => (
+                            <p className={`bracket-player${player.winner ? " winner" : ""}${player.name === "TBD" ? " pending" : ""}`} key={index}>
+                              <span className="bracket-seed">{player.seed ?? ""}</span>
+                              <span className="bracket-name">{player.name}</span>
+                              <span className="bracket-score">{player.score ?? ""}</span>
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        ))}
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   ));
 }
 
@@ -59,7 +76,7 @@ export default async function BracketPage() {
       {next && preview ? <section className="bracket-event" id={next.id}>
         <h2>{next.name}</h2>
         <p className="section-copy">{next.window} · Bracket preview</p>
-        {projection.length ? <details className="panel scoring-details" open>
+        {projection.length ? <details className="panel scoring-details">
           <summary>Projected seeds</summary>
           <p className="section-copy">Up to {projectedFieldSize} likely entrants: everyone registered, then runners on the main LSW1 leaderboard whose best verified Any% from the past 18 months is within 20% of the top pace, ranked by that run. Solo GameCube and PC runs compare directly once PC gets two minutes back for faster loads. Co-op Any% counts only for player 1, and only for runners without a solo Any%. Past Baby Cup entrants are judged on their lifetime best when they haven’t run lately. The bracket below uses confirmed registrations.</p>
           <ol className="projected-seeds">{projection.map((seed) => (

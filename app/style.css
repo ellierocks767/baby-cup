@@ -13,7 +13,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 a { color: var(--blue); text-decoration: none; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
@@ -216,6 +216,36 @@ nav a[href="/me"] { overflow-wrap: anywhere; }
 .bracket-side h3 { color: var(--blue); margin-bottom: 8px; }
 .match-player { padding: 9px 12px; overflow-wrap: anywhere; }
 .match-player.winner { box-shadow: inset 3px 0 var(--blue); background: #192f4b; }
+
+/* Public bracket tree: rounds are columns, and each match sits centered between the two matches that feed it. */
+.bracket-tree { margin-top: 20px; }
+.bracket-tree h3 { color: var(--blue); font-size: 1rem; margin-bottom: 10px; }
+.bracket-scroll { overflow-x: auto; margin-right: calc(50% - 50vw); padding: 0 24px 12px 0; scrollbar-color: #4a709b var(--bg); }
+.bracket-grid { --gap: 44px; --card: 244px; --wire: #3f5f8c; display: flex; align-items: stretch; width: max-content; }
+.bracket-col { display: flex; flex-direction: column; flex: none; width: var(--card); }
+.bracket-col:not(.link-none) { width: calc(var(--card) + var(--gap)); }
+.bracket-col-title { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: #0f1a2d; color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.bracket-col:not(.link-none) .bracket-col-title { margin-left: var(--gap); }
+.bracket-col-title span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.bracket-bo { color: var(--gold); }
+.bracket-col-body { flex: 1; display: flex; flex-direction: column; }
+.bracket-slot { position: relative; flex: 1 1 0; min-height: 90px; display: flex; align-items: center; }
+.bracket-col:not(.link-none) .bracket-slot { padding-left: var(--gap); }
+.link-pair .bracket-slot:is(.feed-both, .feed-top, .feed-bottom)::before { content: ""; position: absolute; left: 0; width: calc(var(--gap) / 2); top: calc(25% - 1px); bottom: calc(25% - 1px); border: 2px solid var(--wire); border-left: 0; border-radius: 0 6px 6px 0; }
+.link-pair .bracket-slot.feed-top::before { bottom: calc(50% - 1px); border-bottom: 0; border-radius: 0 6px 0 0; }
+.link-pair .bracket-slot.feed-bottom::before { top: calc(50% - 1px); border-top: 0; border-radius: 0 0 6px 0; }
+.bracket-slot:is(.feed-both, .feed-top, .feed-bottom)::after { content: ""; position: absolute; top: calc(50% - 1px); left: calc(var(--gap) / 2); width: calc(var(--gap) / 2); height: 2px; background: var(--wire); }
+.link-straight .bracket-slot.feed-top::after { left: 0; width: var(--gap); }
+.bracket-match { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; box-shadow: 0 2px 10px #0006; }
+.bracket-player { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: stretch; margin: 0; min-height: 36px; font-size: .92rem; }
+.bracket-player + .bracket-player { border-top: 1px solid var(--line); }
+.bracket-seed { display: grid; place-items: center; background: #0c1527; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.bracket-name { align-self: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bracket-score { display: grid; place-items: center; min-width: 34px; padding: 0 8px; background: #0c1527; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bracket-player.pending .bracket-name { color: #6f819c; font-style: italic; }
+.bracket-match.complete .bracket-player:not(.winner) .bracket-name { color: var(--muted); }
+.bracket-player.winner .bracket-name { font-weight: 700; }
+.bracket-player.winner .bracket-score { background: #2a5a8f; color: var(--text); }
 
 .score-key { gap: 8px; }
 .score-key li { border-radius: 3px; padding: 6px 10px; }
