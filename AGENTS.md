@@ -1,5 +1,14 @@
 # Project constraints
 
+## Commands
+
+Run from the repo root. Routes live in `app/`, shared logic in `lib/` and tests in `tests/`.
+
+- Install locked dependencies with `npm ci --prefer-offline`.
+- Type-check with `npm run typecheck` and lint with `npm run lint`.
+- Run one test file with `npm exec -- tsx --test tests/season.test.ts`.
+- Build with `npm run build`. Run the full CI sequence with `npm run check`.
+
 The season format lives in [SEASON.md](SEASON.md). How to run, test, and deploy lives in [README.md](README.md).
 
 `data/season.json` and `.env*` stay off the remote. Production season state goes to Redis. Do not commit Speedrun.com cache files or credentials.
