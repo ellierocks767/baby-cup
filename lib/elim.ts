@@ -23,9 +23,11 @@ export type Match = {
   void?: boolean;
 };
 
-export type BracketPlayer = { name: string; winner: boolean; score: string | null };
-export type BracketMatch = { id: string; players: BracketPlayer[] };
-export type BracketRound = { title: string; bestOf: number; matches: BracketMatch[] };
+export type BracketPlayer = { name: string; seed: number | null; winner: boolean; score: string | null };
+// `hidden` matches are byes, kept as empty slots so later rounds stay lined up with their feeders.
+// `feeders` says which of the previous column's matches draw a connector into this one.
+export type BracketMatch = { id: string; players: BracketPlayer[]; hidden?: boolean; feeders?: [boolean, boolean] };
+export type BracketRound = { title: string; bestOf: number; link: "none" | "pair" | "straight"; matches: BracketMatch[] };
 export type BracketSide = { title: string; rounds: BracketRound[] };
 
 // Qualifiers are double elimination: the winners final, losers final, and grand final are best of three,
@@ -307,32 +309,63 @@ export function roundTitle(matches: Match[], match: Match) {
   return match.round === last ? "Losers Final" : `Losers Round ${match.round}`;
 }
 
-export function bracketView(matches: Match[], names: Map<string, string>, format: SeriesFormat = "qualifier"): BracketSide[] {
-  const single = isSingleElimination(matches);
-  const sides = new Map<string, Map<string, BracketMatch[]>>();
-  const lengths = new Map<string, number>();
-  for (const match of matches) {
-    if (match.void) continue;
+export function bracketView(matches: Match[], names: Map<string, string>, format: SeriesFormat = "qualifier", seeds: string[] = []): BracketSide[] {
+  const seedOf = new Map(seeds.map((id, index) => [id, index + 1]));
+  const card = (match: Match): BracketMatch => {
     const left = resolveSlot(matches, match.slots[0]);
     const right = resolveSlot(matches, match.slots[1]);
-    if (left === "bye" || right === "bye") continue;
+    if (match.void || left === "bye" || right === "bye") return { id: match.id, players: [], hidden: true };
     const players = [left, right].map((slot) => {
-      const name = typeof slot === "string" ? names.get(slot) ?? slot : "Waiting";
       const id = typeof slot === "string" ? slot : "";
-      return { name, winner: match.winnerId === id && id !== "", score: id ? match.scores?.[id] ?? null : null };
+      return {
+        name: id ? names.get(id) ?? id : "TBD",
+        seed: id ? seedOf.get(id) ?? null : null,
+        winner: id !== "" && match.winnerId === id,
+        score: id ? match.scores?.[id] ?? null : null,
+      };
     });
-    const side = single ? "Bracket" : match.side === "grand" || match.side === "reset" ? "Grand final" : match.side === "losers" ? "Losers" : "Winners";
-    const title = roundTitle(matches, match);
-    lengths.set(title, bestOf(matches, match, format));
-    const rounds = sides.get(side) ?? new Map();
-    rounds.set(title, [...(rounds.get(title) ?? []), { id: match.id, players }]);
-    sides.set(side, rounds);
-  }
-  return ["Bracket", "Winners", "Losers", "Grand final"].flatMap((title) => {
-    const rounds = sides.get(title);
-    if (!rounds) return [];
-    return [{ title, rounds: [...rounds.entries()].map(([roundTitle, matches]) => ({ title: roundTitle, bestOf: lengths.get(roundTitle) ?? 1, matches })) }];
+    return { id: match.id, players };
+  };
+  const column = (items: Match[]) => ({
+    title: roundTitle(matches, items[0]),
+    bestOf: bestOf(matches, items[0], format),
+    matches: [...items].sort((left, right) => left.index - right.index).map(card),
   });
+  const side = (title: string, side: Match["side"]) => {
+    const rounds = [...new Set(matches.filter((match) => match.side === side).map((match) => match.round))].sort((a, b) => a - b);
+    return { title, columns: rounds.map((round) => column(matches.filter((match) => match.side === side && match.round === round))) };
+  };
+  const link = (columns: Omit<BracketRound, "link">[]): BracketRound[] => {
+    // A leading round made only of byes has nothing to show, so the bracket starts at the next round.
+    while (columns.length > 1 && columns[0].matches.every((match) => match.hidden)) columns = columns.slice(1);
+    return columns.map((round, index) => {
+      const previous = columns[index - 1]?.matches;
+      if (!previous) return { ...round, link: "none" };
+      const pair = previous.length === round.matches.length * 2;
+      return {
+        ...round,
+        link: pair ? "pair" : "straight",
+        matches: round.matches.map((match, slot) => match.hidden ? match : {
+          ...match,
+          feeders: pair
+            ? [!previous[slot * 2]?.hidden, !previous[slot * 2 + 1]?.hidden]
+            : [!previous[slot]?.hidden, false],
+        }),
+      };
+    });
+  };
+
+  if (isSingleElimination(matches)) {
+    const bracket = side("Bracket", "winners");
+    return bracket.columns.length ? [{ title: bracket.title, rounds: link(bracket.columns) }] : [];
+  }
+  const winners = side("Winners", "winners");
+  const finals = matches.filter((match) => match.side === "grand" || match.side === "reset").map((match) => column([match]));
+  const losers = side("Losers", "losers");
+  return [
+    { title: winners.title, rounds: link([...winners.columns, ...finals]) },
+    { title: losers.title, rounds: link(losers.columns) },
+  ].filter((item) => item.rounds.length);
 }
 
 export function parseTime(value: string) {
