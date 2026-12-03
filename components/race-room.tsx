@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { raceCountdownMs } from "../lib/race-time";
 
 type Result = { kind: "time"; ms: number; confirmed?: boolean } | { kind: "forfeit" };
 type Snapshot = {
@@ -114,6 +115,9 @@ export function RaceRoom({ eventId, matchId }: { eventId: string; matchId: strin
           {racing && !you.result ? <button onClick={() => act("finish")}>Finish</button> : null}
           {!you.result ? <button className="ghost" onClick={() => act("forfeit")}>Forfeit</button> : null}
         </div>
+      ) : null}
+      {you && !you.result && !state.winnerId && untilStart == null ? (
+        <p className="section-copy">Once both players are ready, a {raceCountdownMs / 1000}-second countdown begins and both clocks start together. Ready can’t be cancelled once it starts.</p>
       ) : null}
       {state.winnerId ? <p className="section-copy">{state.players.find((player) => player.id === state.winnerId)?.name} won{state.bestOf > 1 ? ` the series ${Math.max(...Object.values(state.wins))}–${Math.min(...Object.values(state.wins))}` : ""}.</p> : null}
     </div>

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "crypto";
-import { formatRaceTime } from "./race-time";
+import { formatRaceTime, raceCountdownMs } from "./race-time";
 import { readSeason, updateSeason } from "./season-storage";
 export { readSeason } from "./season-storage";
 import { bestOf, bracketView, clearResult, createBracket, isComplete, placements, playersIn, report, resolveSlot, roundTitle, type Match, type SeriesFormat } from "./elim";
@@ -151,7 +151,6 @@ export function castVote(eventId: string, matchId: string, playerId: string, win
   });
 }
 
-const countdownMs = 5000;
 
 function racers(matches: Match[], matchId: string) {
   const match = matches.find((item) => item.id === matchId);
@@ -214,7 +213,7 @@ export function setReady(eventId: string, matchId: string, playerId: string, rea
     if (match.race.goAt && Date.now() >= match.race.goAt) throw new Error("The race has already started");
     match.race.ready = ready ? [...new Set([...match.race.ready, playerId])] : match.race.ready.filter((id) => id !== playerId);
     if (players.every((id) => match.race?.ready.includes(id))) {
-      match.race.goAt = Date.now() + countdownMs;
+      match.race.goAt = Date.now() + raceCountdownMs;
       match.race.tied = false;
     } else delete match.race.goAt;
   });
