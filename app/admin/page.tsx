@@ -37,7 +37,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <main className="wrap section organizer-page">
       <h1>Organizer</h1>
-      <p className="section-copy">Manage registration, seeds, and disputed results.</p>
       {error ? <p className="panel live">{error}</p> : null}
       {events.map(({ event, state, seeds }) => {
         const live = state.matches.length > 0;
