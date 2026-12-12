@@ -45,7 +45,7 @@ export default function RulesPage() {
           <ul>
             <li>Qualifiers are double elimination. The championship is single elimination.</li>
             <li>Qualifier matches are one run, except the winners final, losers final, and grand final, which are best of three. A grand-final reset is one run. Every championship match is best of three.</li>
-            <li>When both players select Ready in the race room, a countdown starts. Both clocks start together. Select Finish to stop your clock, then review and confirm your time. The faster confirmed time wins the run. Replay tied runs.</li>
+            <li>When both players select Ready in the race room, a 10-second countdown starts. Both clocks start together. Select Finish to stop your clock, then review and confirm your time. The faster confirmed time wins the run. Replay tied runs.</li>
             <li>In best of three, the first player to win two runs takes the match. Select Ready again between runs. You can forfeit a run once your opponent has finished and your clock passes their time.</li>
             <li>In a qualifier, your first match loss sends you to the losers bracket. Your second eliminates you.</li>
             <li>In the qualifier grand final, a loss for the player from the losers bracket ends the tournament. A loss for the undefeated player means both players have one loss, so they play one more run to decide it.</li>
