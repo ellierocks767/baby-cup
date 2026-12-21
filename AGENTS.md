@@ -8,6 +8,7 @@ Run from the repo root. Routes live in `app/`, shared logic in `lib/` and tests 
 - Type-check with `npm run typecheck` and lint with `npm run lint`.
 - Run one test file with `npm exec -- tsx --test tests/season.test.ts`.
 - Build with `npm run build`. Run the full CI sequence with `npm run check`.
+- Check UI changes in a browser with `agent-browser` (the computer-use skill) against `npm run dev`; it runs on a hidden desktop. Look at the rendered page before calling a visual change done.
 
 The season format lives in [SEASON.md](SEASON.md). How to run, test, and deploy lives in [README.md](README.md).
 
